@@ -1,5 +1,8 @@
 $ cargo build -q --locked -p checks > build.log 2>&1
 [exit 0]
+$ wc -l legacy/src/main.rs
+952 legacy/src/main.rs
+[exit 0]
 $ sha256sum legacy/src/main.rs
 49dd0630befff41aa5b15209c9c17a86f97cf1d5adda37dfc05e919611e17393  legacy/src/main.rs
 [exit 0]
@@ -20,3 +23,6 @@ $ sed 's/do_week/do_weak/' demos/refactor/01/map.md > wrong.md
 $ $CHECK map wrong.md legacy/src/main.rs
 RED not in the map: do_week | 341-534 | main | no
 [exit 1]
+$ sha256sum legacy/src/main.rs
+49dd0630befff41aa5b15209c9c17a86f97cf1d5adda37dfc05e919611e17393  legacy/src/main.rs
+[exit 0]
