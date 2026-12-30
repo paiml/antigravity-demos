@@ -38,6 +38,8 @@ fn every_other_form_is_red() {
         ("= 9", "= 0", "step a: no time limit"),
         ("\".\"", "\"/tmp\"", "workdir is not inside"),
         ("\".\"", "\"a/../..\"", "workdir is not inside"),
+        ("LANG", "PATH", "not free"),
+        ("LANG", "GIT_DIR", "not free"),
         ("\"none\"", "\"some\"", "unknown variant"),
         ("\"none\"", "\"full\"", "without a reason"),
         ("[[step]]", "[other]", "unknown field"),
