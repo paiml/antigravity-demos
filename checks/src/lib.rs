@@ -6,6 +6,7 @@ pub mod falsifiers;
 pub mod hygiene;
 pub mod map;
 pub mod plan;
+pub mod settings;
 pub mod shell;
 pub mod steps;
 
