@@ -55,7 +55,8 @@ impl Log {
         let (from, to) = (date.monday(), date.sunday());
         let mut sessions = self.by_date();
         sessions.retain(|session| (from..=to).contains(&session.date));
-        let total_kg = sessions.iter().map(|session| session.moved_kg()).sum();
+        let moved = sessions.iter().map(|session| session.moved_kg());
+        let total_kg = 0.0 + moved.sum::<f64>(); // the sum of nothing is -0.0
         Week {
             from,
             to,

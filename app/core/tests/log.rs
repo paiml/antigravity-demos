@@ -65,3 +65,13 @@ fn a_week_adds_up_in_kilos() {
         week.total_kg
     );
 }
+
+#[test]
+fn a_week_without_sessions_adds_up_to_zero() {
+    let total = log().week(date("2020-01-01")).total_kg;
+    assert_eq!(
+        format!("{total:.1}"),
+        "0.0",
+        "a sum of nothing is minus zero"
+    );
+}
