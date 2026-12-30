@@ -235,3 +235,25 @@ fn a_file_that_does_not_work_says_why() {
         (1, "cannot read no.csv\n".to_string())
     );
 }
+
+#[test]
+fn import_reads_standard_input() {
+    let dir = folder("pipe", "");
+    let line = |input: &str| {
+        let tool = env!("CARGO_BIN_EXE_workout");
+        let out = Command::new("sh")
+            .args(["-c", &format!("printf '{input}' | '{tool}' import - 2>&1")])
+            .env("WORKOUT_FILE", "log.csv")
+            .current_dir(&dir)
+            .output()
+            .expect("runs");
+        String::from_utf8(out.stdout).expect("text")
+    };
+    assert_eq!(
+        line("2026-03-02,squat,5x5,80kg\\nx\\n"),
+        "imported 1, skipped 1\nline 2: needs 4 fields: x\n"
+    );
+    let log = fs::read_to_string(dir.join("log.csv")).expect("log");
+    assert_eq!(log, "2026-03-02;squat;5;5;80\n");
+    assert_eq!(line("\\377"), "cannot read -\n");
+}

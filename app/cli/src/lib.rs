@@ -15,7 +15,7 @@ usage:
   workout show <exercise> [--json]
   workout week --of <date> [--json]
   workout best [--json]
-  workout import <file.csv>
+  workout import <file.csv or ->
   workout purge --before <date>
 ";
 
@@ -154,13 +154,21 @@ fn best(words: &[String], file: &str) -> Answer {
     Ok(print(&log.best()))
 }
 
+/// The text of a file, or of standard input when the name is `-`.
+fn read_input(name: &str) -> std::io::Result<String> {
+    if name == "-" {
+        return std::io::read_to_string(std::io::stdin());
+    }
+    fs::read_to_string(name)
+}
+
 fn import(words: &[String], file: &str) -> Answer {
     let args = Args::read(words, &["name"])?;
     if args.name().is_empty() {
         return Err(Fault::usage("import needs a file"));
     }
-    let text = fs::read_to_string(args.name())
-        .map_err(|_| Fault::data(format!("cannot read {}", args.name())))?;
+    let text =
+        read_input(args.name()).map_err(|_| Fault::data(format!("cannot read {}", args.name())))?;
     let mut log = load(file)?;
     let result = log.import(&text);
     save(&log, file)?;
