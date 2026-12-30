@@ -48,9 +48,13 @@ pub enum Said {
     Nothing,
 }
 
-/// Commands that run another command. Their rules are not read here.
-const WRAPPERS: [&str; 9] = [
-    "bash", "env", "eval", "exec", "nice", "nohup", "sh", "sudo", "timeout",
+/// Words that run another command, or that open a block. Their rules are not read here.
+const WRAPPERS: [&str; 45] = [
+    "!", ".", "ash", "bash", "builtin", "busybox", "case", "chroot", "command", "csh", "dash",
+    "do", "doas", "elif", "else", "env", "eval", "exec", "export", "find", "fish", "for",
+    "function", "if", "ksh", "nice", "nohup", "parallel", "setsid", "sh", "source", "ssh",
+    "stdbuf", "su", "sudo", "tcsh", "then", "time", "timeout", "trap", "unshare", "until", "watch",
+    "while", "xargs",
 ];
 
 /// Read a settings file.
@@ -69,36 +73,35 @@ pub fn read(text: &str) -> Result<Settings, String> {
 /// The words in `command(words)`. A pattern (`regex:`, `*`) is not read here.
 fn words(rule: &str) -> Option<Vec<&str>> {
     let inside = rule.strip_prefix("command(")?.strip_suffix(')')?;
-    let plain = !inside.trim().is_empty() && !inside.contains([':', '*', '(', ')']);
+    let known = |c| is_plain(c) || c == ' ';
+    let plain = !inside.trim().is_empty() && inside.chars().all(known);
     plain.then(|| inside.split_whitespace().collect())
 }
 
-/// The commands of a chain, each as its words, without `WORKOUT_FILE=` in front.
-fn commands(line: &str) -> Result<Vec<Vec<&str>>, String> {
-    let unclear = || {
-        Err(format!(
-            "the rules for this command are not read here: {line}"
-        ))
-    };
-    if line
-        .replace("&&", "")
-        .contains(|c| "&$`(){}'\"\\*?\n".contains(c))
-    {
-        return unclear();
+/// The words of one command, without `WORKOUT_FILE=` in front. None if there is no word, or
+/// if it runs another command or sets another variable.
+fn plain(part: &str) -> Option<Vec<&str>> {
+    let ours = |w: &&str| w.starts_with("WORKOUT_FILE=");
+    let words: Vec<&str> = part.split_whitespace().skip_while(ours).collect();
+    let name = words.first()?.rsplit('/').next()?;
+    (!WRAPPERS.contains(&name) && !name.contains('=')).then_some(words)
+}
+
+/// A sign that means only itself, in a shell and in a rule. Quotes, redirects, `$`, `*` and the
+/// like are not read here.
+fn is_plain(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "_-./=,+@%".contains(c)
+}
+
+/// The commands of a chain, or nothing if one is in a form that is not read here.
+fn commands(line: &str) -> Option<Vec<Vec<&str>>> {
+    let known = |c| is_plain(c) || " \t|;".contains(c);
+    if !line.replace("&&", "").chars().all(known) {
+        return None;
     }
-    let mut all = Vec::new();
-    for part in line.split(['&', '|', ';']) {
-        let words: Vec<&str> = part
-            .split_whitespace()
-            .skip_while(|w| w.starts_with("WORKOUT_FILE="))
-            .collect();
-        match words.first() {
-            Some(first) if WRAPPERS.contains(first) || first.contains('=') => return unclear(),
-            Some(_) => all.push(words),
-            None => {}
-        }
-    }
-    Ok(all)
+    let parts = line.split(';').flat_map(|p| p.split("&&"));
+    let parts = parts.flat_map(|p| p.split("||"));
+    parts.flat_map(|p| p.split('|')).map(plain).collect()
 }
 
 impl Settings {
@@ -112,7 +115,8 @@ impl Settings {
         if [deny, ask, allow].into_iter().all(Vec::is_empty) {
             return Ok(Said::Nothing);
         }
-        let commands = commands(line)?;
+        let unclear = || format!("the rules for this command are not read here: {line}");
+        let commands = commands(line).ok_or_else(unclear)?;
         let hit = |rules: &[String], command: &Vec<&str>| {
             let fits = |r: &&String| words(r).is_some_and(|w| command.starts_with(&w));
             rules.iter().find(fits).cloned()
@@ -123,6 +127,14 @@ impl Settings {
         }
         if let Some(rule) = any(ask) {
             return Ok(Said::Ask(rule));
+        }
+        // Behind another word, what is denied may still be what runs.
+        let later = |c: &Vec<&str>| {
+            let mut rules = deny.iter().chain(ask).filter_map(|r| words(r));
+            rules.any(|w| c.windows(w.len()).any(|part| part == w))
+        };
+        if commands.iter().any(later) {
+            return Err(unclear());
         }
         let all: Option<Vec<String>> = commands.iter().map(|c| hit(allow, c)).collect();
         let first = all.and_then(|rules| rules.into_iter().next());
