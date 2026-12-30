@@ -4,9 +4,10 @@
 //! This shows what the program answers. That `agy` asks it, only a session can show.
 
 use serde::Deserialize;
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -35,11 +36,12 @@ struct Handler {
     timeout: u32,
 }
 
-/// What a program of a hook prints. `{}` has no objection.
+/// What a program of a hook prints. `{}` has no objection. The documents know two more fields, which
+/// change the command or the rules: an answer with one of them is not read here.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Answer {
-    #[serde(default)]
-    decision: String,
+    decision: Option<String>,
     #[serde(default)]
     reason: String,
 }
@@ -53,16 +55,35 @@ pub enum Said {
     NoAnswer(String),
 }
 
-/// The one command in front of `run_command`, and its time in seconds.
+/// Whether a shell can start this. A command that begins with `-` would be an option of the shell.
+fn can_start(one: &Handler) -> bool {
+    let command = one.command.trim();
+    one.kind == "command" && one.timeout > 0 && !command.is_empty() && !command.starts_with('-')
+}
+
+/// The one command in front of `run_command`, and its time in seconds. There may be no second hook,
+/// not for another tool either: it would run in a session and not here.
 fn handler(text: &str) -> Result<Handler, String> {
     let file: BTreeMap<String, Hook> = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let groups = file.into_values().flat_map(|hook| hook.before);
-    let mut handlers = groups
-        .filter(|g| g.matcher == "run_command")
-        .flat_map(|g| g.hooks);
+    let mut handlers =
+        groups.flat_map(|g| g.hooks.into_iter().map(move |h| (g.matcher.clone(), h)));
     match (handlers.next(), handlers.next()) {
-        (Some(one), None) if one.kind == "command" && one.timeout > 0 => Ok(one),
+        (Some((tool, one)), None) if tool == "run_command" && can_start(&one) => Ok(one),
         _ => Err("not one command in front of run_command".to_string()),
+    }
+}
+
+/// Whether the workspace `folder` has a `hooks.json`.
+///
+/// # Errors
+/// It cannot be looked at. That is not the same as no hook.
+pub fn there(folder: &Path) -> Result<bool, String> {
+    let file = folder.join(".agents/hooks.json");
+    match fs::symlink_metadata(&file) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("{}: {e}", file.display())),
     }
 }
 
@@ -83,21 +104,38 @@ fn call(line: &str) -> String {
     .to_string()
 }
 
+/// What an answer in the known form means.
+fn decided(Answer { decision, reason }: Answer) -> Said {
+    match decision.as_deref() {
+        Some("deny") => Said::Deny(reason),
+        None | Some("allow") => Said::NoObjection,
+        Some(other) => Said::NoAnswer(format!("decision {other}")),
+    }
+}
+
+/// The JSON object that the program printed, if it is one.
+fn object(printed: &[u8]) -> Option<Value> {
+    serde_json::from_slice(printed)
+        .ok()
+        .filter(Value::is_object)
+}
+
 /// Read what the program printed. Only exit 0 and a known decision count.
-#[must_use]
-pub fn read(code: Option<i32>, printed: &[u8]) -> Said {
-    if code != Some(0) {
-        let code = code.map_or("a signal".to_string(), |c| format!("exit {c}"));
-        return Said::NoAnswer(code);
-    }
-    match serde_json::from_slice::<Answer>(printed) {
-        Ok(Answer { decision, reason }) => match decision.as_str() {
-            "deny" => Said::Deny(reason),
-            "" | "allow" => Said::NoObjection,
-            _ => Said::NoAnswer(format!("decision {decision}")),
-        },
-        Err(_) => Said::NoAnswer("not JSON".to_string()),
-    }
+///
+/// # Errors
+/// An answer with a field that is not read here.
+pub fn read(code: Option<i32>, printed: &[u8]) -> Result<Said, String> {
+    let answer = match code {
+        Some(0) => object(printed).ok_or_else(|| "not a JSON object".to_string()),
+        Some(code) => Err(format!("exit {code}")),
+        None => Err("a signal".to_string()),
+    };
+    let answer = match answer {
+        Ok(answer) => serde_json::from_value(answer),
+        Err(why) => return Ok(Said::NoAnswer(why)),
+    };
+    let unread = |e| format!("an answer that is not read here: {e}");
+    answer.map(decided).map_err(unread)
 }
 
 /// Ask the hook of the workspace `folder` about the command `line`. The program starts in
@@ -122,7 +160,7 @@ pub fn ask(folder: &Path, line: &str) -> Result<Said, String> {
         input.write_all(call(line).as_bytes()).ok();
     }
     let done = program.wait_with_output().map_err(failed)?;
-    Ok(read(done.status.code(), &done.stdout))
+    read(done.status.code(), &done.stdout)
 }
 
 /// What to print about an answer.
