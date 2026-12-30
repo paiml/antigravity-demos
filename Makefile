@@ -25,5 +25,5 @@ supply-chain:
 
 # The index is built new each time: a check on an old one says nothing about this tree.
 comply:
-	pmat query run --rebuild-index --limit 1 > target/index.log
+	pmat query run --rebuild-index --limit 1
 	pmat comply check
