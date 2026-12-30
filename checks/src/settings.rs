@@ -48,76 +48,10 @@ pub enum Said {
     Nothing,
 }
 
-/// Words that run another command, or that open a block. Their rules are not read here.
-const WRAPPERS: [&str; 68] = [
-    "!",
-    ".",
-    "alias",
-    "ash",
-    "bash",
-    "builtin",
-    "busybox",
-    "bwrap",
-    "case",
-    "chroot",
-    "command",
-    "coproc",
-    "csh",
-    "dash",
-    "declare",
-    "do",
-    "doas",
-    "elif",
-    "else",
-    "entr",
-    "env",
-    "eval",
-    "exec",
-    "export",
-    "find",
-    "fish",
-    "flock",
-    "for",
-    "function",
-    "if",
-    "ionice",
-    "ksh",
-    "local",
-    "ltrace",
-    "nice",
-    "nohup",
-    "nsenter",
-    "parallel",
-    "pkexec",
-    "readonly",
-    "runuser",
-    "script",
-    "select",
-    "set",
-    "setpriv",
-    "setsid",
-    "sh",
-    "source",
-    "ssh",
-    "stdbuf",
-    "strace",
-    "su",
-    "sudo",
-    "systemd-run",
-    "taskset",
-    "tcsh",
-    "then",
-    "time",
-    "timeout",
-    "trap",
-    "typeset",
-    "unset",
-    "unshare",
-    "until",
-    "watch",
-    "while",
-    "xargs",
-    "zsh",
+/// The programs whose command lines are read here. Another one may run a command of its own, so a
+/// line with it is an error, whatever the rules say.
+const PROGRAMS: [&str; 10] = [
+    "cargo", "echo", "git", "ls", "rm", "tee", "touch", "true", "which", "workout",
 ];
 
 /// Read a settings file.
@@ -133,40 +67,39 @@ pub fn read(text: &str) -> Result<Settings, String> {
     Ok(settings)
 }
 
-/// The words in `command(words)`. A pattern (`regex:`, `*`) is not read here.
+/// The words in `command(words)`. Only names are read here: no path, option or pattern, since each
+/// of those has more than one spelling.
 fn words(rule: &str) -> Option<Vec<&str>> {
     let inside = rule.strip_prefix("command(")?.strip_suffix(')')?;
-    let known = |c| is_plain(c) || c == ' ';
-    let plain = !inside.trim().is_empty() && inside.chars().all(known);
-    plain.then(|| inside.split_whitespace().collect())
+    let names: Vec<&str> = inside.split(' ').collect();
+    names.iter().all(|w| is_name(w)).then_some(names)
 }
 
-/// The words of one command, without `WORKOUT_FILE=` in front. None if there is no word, or
-/// if it runs another command or sets another variable.
+fn is_name(word: &str) -> bool {
+    let known = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    word.starts_with(|c: char| c.is_ascii_lowercase()) && word.chars().all(known)
+}
+
+/// The words of one command, without `WORKOUT_FILE=` in front. None if the first word
+/// is not one of the programs that are read here.
 fn plain(part: &str) -> Option<Vec<&str>> {
     let ours = |w: &&str| w.starts_with("WORKOUT_FILE=");
     let words: Vec<&str> = part.split_whitespace().skip_while(ours).collect();
-    let first = words.first()?;
-    let name = base(first);
-    let known = !name.is_empty() && !first.contains('=') && !WRAPPERS.contains(&name);
-    known.then_some(words)
+    let name = words.first()?.rsplit('/').next()?;
+    PROGRAMS.contains(&name).then_some(words)
 }
 
-/// A word without the folders in front of it.
-fn base(word: &str) -> &str {
-    word.rsplit('/').next().unwrap_or(word)
-}
-
-/// Whether the words of a rule stand in a command in their order, with a folder in front of one or
-/// with other words between them: `./workout -v purge` is near `workout purge`.
+/// Whether the words of a rule stand in a command in their order, also as a part of a path or an
+/// option, or with other words between them: `./workout -v --do=purge` is near `workout purge`.
 fn is_near(command: &[&str], rule: &[&str]) -> bool {
-    let mut words = command.iter().map(|w| base(w));
-    rule.iter().all(|r| words.any(|w| w == base(r)))
+    let mut parts = command.iter().flat_map(|w| w.split(['/', '=', ',']));
+    rule.iter()
+        .all(|r| parts.any(|p| p.eq_ignore_ascii_case(r)))
 }
 
 /// A sign that means only itself, in a shell and in a rule. Quotes, redirects, `$`, `*` and the
 /// like are not read here.
-pub(crate) fn is_plain(c: char) -> bool {
+fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "_-./=,+@%".contains(c)
 }
 
