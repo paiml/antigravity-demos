@@ -5,3 +5,5 @@ mod date;
 pub use date::Date;
 mod weight;
 pub use weight::{Unit, Weight};
+mod session;
+pub use session::{Session, exercise, sets};
