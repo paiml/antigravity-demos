@@ -271,3 +271,17 @@ fn without_a_name_the_data_file_is_in_this_folder() {
     let log = fs::read_to_string(dir.join("workouts.csv")).expect("log");
     assert_eq!(log, "2026-03-02;squat;5;5;80\n");
 }
+
+#[test]
+fn log_says_what_is_wrong_with_the_data_file() {
+    let dir = folder("log-files", "");
+    fs::write(dir.join("short.csv"), "2026-03-02;squat\n").expect("log");
+    for (file, says) in [
+        ("short.csv", "short.csv: line 1 is broken\n"),
+        (".", "cannot read .\n"),
+        ("no/log.csv", "cannot write no/log.csv\n"),
+    ] {
+        let said = on(&dir, file, "log squat --sets 5x5 --kg 80 --on 2026-03-02");
+        assert_eq!(said, (1, says.to_string()));
+    }
+}
