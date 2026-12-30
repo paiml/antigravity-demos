@@ -5,25 +5,35 @@ pub mod demos;
 pub mod falsifiers;
 pub mod hygiene;
 pub mod map;
+pub mod plan;
 pub mod shell;
 pub mod steps;
 
 use std::path::Path;
 
-const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source>";
+const USAGE: &str =
+    "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder>";
+
+/// A check of the whole repository.
+fn whole(root: &Path, name: &str) -> Result<String, String> {
+    match name {
+        "contracts" => contracts::check(root, &shell::run),
+        "demos" => demos::check(root),
+        "hygiene" => hygiene::check(root),
+        "help" => Ok(USAGE.to_string()),
+        _ => Err(USAGE.to_string()),
+    }
+}
 
 /// Run the check that `args` names, in the repository at `root`. The text is what to print.
 ///
 /// # Errors
 /// The reason why the check is red.
 pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
-    let check = match args {
-        ["contracts"] => return contracts::check(root, &shell::run),
-        ["map", map, source] => return map::check(root, map, source),
-        ["demos"] => demos::check,
-        ["hygiene"] => hygiene::check,
-        ["help"] => return Ok(USAGE.to_string()),
-        _ => return Err(USAGE.to_string()),
-    };
-    check(root)
+    match args {
+        [name] => whole(root, name),
+        ["map", map, source] => map::check(root, map, source),
+        ["plan", plan, folder] => plan::check(root, plan, folder),
+        _ => Err(USAGE.to_string()),
+    }
 }

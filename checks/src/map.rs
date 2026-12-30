@@ -77,6 +77,11 @@ fn functions(source: &str) -> Result<Vec<Function<'_>>, String> {
     Ok(found)
 }
 
+/// The names of the functions in a file.
+pub(crate) fn names(source: &str) -> Result<Vec<&str>, String> {
+    Ok(functions(source)?.iter().map(|f| f.name).collect())
+}
+
 /// What the name of a function is made of.
 fn is_name(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
@@ -170,7 +175,7 @@ fn tables<'a>(lines: &[&'a str], head: &str) -> Result<Vec<Vec<&'a str>>, String
 ///
 /// Every table in the text needs a head with a line of dashes below it, so a row that stands
 /// alone is an error. So is a second table with this head, or the same row twice.
-fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
+pub(crate) fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let found = tables(&lines, head)?;
     if found.len() > 1 {
