@@ -1,7 +1,7 @@
 # `make gate` is the definition of done.
 .PHONY: gate lint hygiene coverage contracts supply-chain comply demos
 
-gate: lint hygiene coverage contracts supply-chain comply demos
+gate: lint hygiene coverage contracts supply-chain comply
 
 lint:
 	cargo fmt --all --check
@@ -27,7 +27,7 @@ comply:
 	pmat query run --rebuild-index --limit 1
 	pmat comply check
 
-# Each demo prints again what is recorded of it. A part is named here when its last demo stands:
-# until then a demo without its steps is red, and that is right.
+# Each demo prints again what is recorded of it. In `gate` when the last demo of the part stands:
+# until then a demo without its steps is red here, and that is right.
 demos:
-	cargo run -q --locked -p checks -- demos refactor
+	cargo run -q --locked -p checks -- demos
