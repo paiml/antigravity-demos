@@ -80,6 +80,58 @@ fn show_groups_by_week() {
 }
 
 #[test]
+fn week_adds_up_the_weight() {
+    let dir = folder("week", LOG);
+    // 135 lb are 61.2 kg: 2000 + 1469.6 + 2062.5 + 2000.
+    assert_eq!(
+        run(&dir, "week --of 2026-03-08"),
+        ok(
+            "week 2026-03-02 to 2026-03-08\n  2026-03-02  squat  5x5  80 kg\n  \
+            2026-03-04  bench-press  3x8  135 lb\n  2026-03-05  squat  5x5  82.5 kg\n  \
+            2026-03-08  row  4x10  50 kg\n4 sessions, 7532.1 kg moved\n"
+        )
+    );
+    let json = run(&dir, "week --json --of 2026-03-04").1;
+    assert!(json.starts_with("{\"from\":\"2026-03-02\",\"to\":\"2026-03-08\",\"sessions\":[{\"date\":\"2026-03-02\",\"exercise\":\"squat\",\"sets\":5,\"reps\":5,\"weight\":80,\"unit\":\"kg\"},{"));
+    assert!(json.ends_with("],\"count\":4,\"total_kg\":7532.1}\n"));
+}
+
+#[test]
+fn best_compares_in_kilos() {
+    let dir = folder("best", LOG);
+    assert_eq!(
+        run(&dir, "best"),
+        ok("bench-press  135 lb  3x8  2026-03-04  week of 2026-03-02\n\
+            row  50 kg  4x10  2026-03-08  week of 2026-03-02\n\
+            squat  82.5 kg  5x5  2026-03-05  week of 2026-03-02\n")
+    );
+    let json = run(&dir, "best --json").1;
+    assert!(json.starts_with("[{\"exercise\":\"bench-press\",\"date\":\"2026-03-04\",\"week\":\"2026-03-02\",\"sets\":3,\"reps\":8,\"weight\":135,\"unit\":\"lb\"},{"));
+    assert!(json.ends_with("\"unit\":\"kg\"}]\n"));
+    assert_eq!(on(&dir, "none.csv", "best"), ok("nothing logged\n"));
+}
+
+#[test]
+fn every_command_finds_the_same_monday() {
+    for (date, monday) in [
+        ("1970-01-01", "1969-12-29"),
+        ("2024-03-01", "2024-02-26"),
+        ("2024-12-31", "2024-12-30"),
+        ("2025-03-02", "2025-02-24"),
+        ("2026-01-01", "2025-12-29"),
+        ("2026-05-02", "2026-04-27"),
+    ] {
+        let dir = folder("monday", &format!("{date};squat;5;5;80\n"));
+        let week = format!("week of {monday}\n");
+        assert!(run(&dir, "show squat").1.contains(&week), "show {date}");
+        assert!(run(&dir, "best").1.ends_with(&week), "best {date}");
+        let of = run(&dir, &format!("week --of {date}")).1;
+        assert!(of.starts_with(&format!("week {monday} to ")), "week {date}");
+        assert!(of.contains("1 sessions"), "week {date}");
+    }
+}
+
+#[test]
 fn a_wrong_command_line_says_why() {
     let dir = folder("usage", LOG);
     for (line, says) in [
@@ -96,6 +148,13 @@ fn a_wrong_command_line_says_why() {
         ("log squat --sets 5x5 --kg 80 --on today", "bad date: today"),
         ("show", "bad exercise: "),
         ("show squat --all", "unknown argument: --all"),
+        ("week --of", "--of needs a value"),
+        ("week 1", "unknown argument: 1"),
+        ("week --of 2026-04-31", "bad date: 2026-04-31"),
+        ("week --of 2026-01-32", "bad date: 2026-01-32"),
+        ("week --of 2028-02-30", "bad date: 2028-02-30"),
+        ("week --of 2026-02-29", "bad date: 2026-02-29"),
+        ("best --of", "unknown argument: --of"),
     ] {
         let (code, text) = run(&dir, line);
         assert_eq!(code, 2, "{line}");
