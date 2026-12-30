@@ -18,7 +18,7 @@ use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
     | hook <folder> <command> | try <settings> <command> \
-    | session <record>";
+    | session <record> <call>...";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -38,7 +38,7 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
             hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
         }
         ["try", settings, line] => attempt::check(root, settings, line),
-        ["session", record] => session::check(root, record),
+        ["session", record, calls @ ..] => session::check(root, record, calls),
         _ => Err(USAGE.to_string()),
     }
 }

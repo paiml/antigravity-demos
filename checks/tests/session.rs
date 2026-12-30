@@ -67,6 +67,10 @@ end = "ran"
 "#;
 
 fn check(record: &str, settings: &str) -> Result<String, String> {
+    look(record, settings, &["read_file::log"])
+}
+
+fn look(record: &str, settings: &str, wanted: &[&str]) -> Result<String, String> {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("session")
         .join(std::thread::current().name().expect("test"));
@@ -78,7 +82,7 @@ fn check(record: &str, settings: &str) -> Result<String, String> {
     ] {
         fs::write(root.join(file), text).expect(file);
     }
-    checks::run(&root, &["session", "r.toml"])
+    checks::run(&root, &[&["session", "r.toml"], wanted].concat())
 }
 
 #[test]
@@ -163,4 +167,36 @@ fn every_wrong_call_is_red() {
         let fault = check(&planted(target, from, to), SETTINGS).expect_err(to);
         assert!(fault.contains(says), "{target}, {to}: {fault}");
     }
+}
+
+#[test]
+fn more_careful_settings_ask_more() {
+    let review = SETTINGS.replace("proceed-in-sandbox", "request-review");
+    let fault = check(RECORD, &review).expect_err("asks");
+    assert!(fault.contains("by the documents: true: echo a"), "{fault}");
+}
+
+#[test]
+fn the_calls_are_found_in_their_order() {
+    let wanted = [
+        "read_file:ran:log.csv",
+        "run_command:sandbox:../x",
+        "run_command::workout purge",
+    ];
+    assert!(look(RECORD, SETTINGS, &wanted).is_ok());
+}
+
+#[test]
+fn a_call_that_is_missing_is_red() {
+    for wanted in [
+        &["read_file:ran:other"][..],
+        &["read_file:hook:log.csv"],
+        &["edit_file::log.csv"],
+        &["run_command::workout purge", "read_file::log.csv"],
+        &["read_file:ran:"],
+    ] {
+        let fault = look(RECORD, SETTINGS, wanted).expect_err("missing");
+        assert!(fault.contains("not in the record"), "{fault}");
+    }
+    assert!(look(RECORD, SETTINGS, &[]).is_err());
 }

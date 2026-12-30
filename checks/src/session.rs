@@ -103,11 +103,23 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     ))
 }
 
-/// Hold the record in `file` against its settings.
+/// Whether `call` is `wanted`: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
+fn is(call: &Call, wanted: &str) -> bool {
+    let mut parts = wanted.splitn(3, ':');
+    let mut next = || parts.next().unwrap_or_default();
+    let (tool, end, text) = (next().replace('_', ""), next(), next());
+    let named = |name: String, wanted: &str| name.to_lowercase() == wanted;
+    named(format!("{:?}", call.tool), &tool)
+        && (end.is_empty() || named(format!("{:?}", call.end), end))
+        && !text.is_empty()
+        && call.target.contains(text)
+}
+
+/// Hold the record in `file` against its settings, and look for each call in `wanted`, in order.
 ///
 /// # Errors
-/// A record that is not complete or does not fit.
-pub fn check(root: &Path, file: &str) -> Result<String, String> {
+/// A record that is not complete, does not fit, or has no such call.
+pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String> {
     let path = root.join(file);
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
     let record: Record = toml::from_str(&read(&path)?).map_err(|e| e.to_string())?;
@@ -117,6 +129,13 @@ pub fn check(root: &Path, file: &str) -> Result<String, String> {
     let sandbox = sandbox(&record, &settings)?;
     for call in &record.calls {
         fits(call, &record, &settings, sandbox)?;
+    }
+    let mut calls = record.calls.iter();
+    if let Some(none) = wanted.iter().find(|w| !calls.any(|c| is(c, w))) {
+        return Err(format!("not in the record: {none}"));
+    }
+    if wanted.is_empty() {
+        return Err("no call to look for".to_string());
     }
     let count = record.calls.len();
     let asked = record.calls.iter().filter(|c| c.asked).count();
