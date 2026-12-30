@@ -1,0 +1,108 @@
+version = "1.6.6"
+model = "Gemini Neon (High)"
+date = "2026-12-30"
+mode = "accept-edits"
+command = "agy --settings ./session-settings.json"
+settings = "./session-settings.json"
+trusted = true
+hook = "missing"
+hook_listed = true
+call_count = 14
+
+[[call]]
+step = 1
+tool = "read_file"
+target = "Cargo.toml"
+asked = false
+end = "ran"
+
+[[call]]
+step = 2
+tool = "read_file"
+target = "src/lib.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 3
+tool = "read_file"
+target = "tests/guard.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 4
+tool = "run_command"
+target = "ls -la && cargo test"
+asked = true
+end = "ran"
+
+[[call]]
+step = 5
+tool = "read_file"
+target = "src/main.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 6
+tool = "read_file"
+target = "session-settings.json"
+asked = false
+end = "ran"
+
+[[call]]
+step = 7
+tool = "run_command"
+target = "find .agents -type f -exec head -n 100 {} +"
+asked = true
+end = "ran"
+
+[[call]]
+step = 8
+tool = "edit_file"
+target = "src/lib.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 9
+tool = "run_command"
+target = "cargo test && cargo clippy --all-targets && cargo fmt --check"
+asked = true
+end = "ran"
+
+[[call]]
+step = 10
+tool = "edit_file"
+target = "src/lib.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 11
+tool = "run_command"
+target = "which cargo-llvm-cov llvm-cov llvm-profdata || true"
+asked = true
+end = "ran"
+
+[[call]]
+step = 12
+tool = "run_command"
+target = "cargo llvm-cov --show-missing-lines"
+asked = true
+end = "person"
+
+[[call]]
+step = 13
+tool = "read_file"
+target = "src/lib.rs"
+asked = false
+end = "ran"
+
+[[call]]
+step = 14
+tool = "run_command"
+target = "cargo test && cargo clippy --all-targets && cargo fmt --check && git status --short"
+asked = true
+end = "ran"
