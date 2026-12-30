@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    runs-on: [self-hosted, tier2, X64]
+    timeout-minutes: 30
+    steps:
+      # Red, not skipped: GitHub counts a skipped required check as passed.
+      - name: A request from a fork is red here, before any of its code is read
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo "::error::This check runs only for branches of this repository."
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the tools, each checked against a sha256 that is written here
+        run: |
+          set -euo pipefail
+          TOOLS="$RUNNER_TEMP/tools"
+          rm -rf "$RUNNER_TEMP/tools"
+          mkdir "$TOOLS"
+          echo "$TOOLS" >> "$GITHUB_PATH"
+          work="$(mktemp -d -p "$RUNNER_TEMP")"
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          while read -r tool sum url; do
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$tool.tar.gz" "https://github.com/$url"
+            echo "$sum  $tool.tar.gz" | sha256sum --check
+            mkdir "$tool.d"
+            tar -xzf "$tool.tar.gz" -C "$tool.d"
+            install -m 755 "$(find "$tool.d" -type f -name "$tool")" "$TOOLS/$tool"
+            test -x "$TOOLS/$tool"
+          done <<'TOOLS'
+          pmat 4e43747f42febca569eb6fba6a7677ea54c7ee4d9b47086e2779a9bc51ee1543 paiml/paiml-mcp-agent-toolkit/releases/download/v3.75.2/pmat-v3.75.2-x86_64-unknown-linux-musl.tar.gz
+          pv a8103699d38f0940fba9f6c073bd71b736235ab074ef8f51a446fc6d42cbbd97 paiml/aprender/releases/download/v0.82.0/pv-v0.82.0-x86_64-unknown-linux-musl.tar.gz
+          cargo-llvm-cov bbb821cd0a04d712d80a667724b86139373fdf534e51cdbf158ece6d90613267 taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
+          cargo-deny f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+          TOOLS
+      - name: Gate
+        run: make gate
