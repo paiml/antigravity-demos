@@ -3,6 +3,7 @@
 //! A person writes the record from the recording. This check sees whether the record is complete
 //! and whether it fits; it does not see the recording.
 
+use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
 use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
@@ -11,16 +12,42 @@ use std::path::Path;
 /// Whether the sandbox was on. To ask for it is not enough: where there is none, `--sandbox` has
 /// no effect and says nothing.
 fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
-    let wanted = settings.enable_terminal_sandbox || record.command.contains(" --sandbox");
-    let line = record.sandbox_line.as_deref().unwrap_or_default();
-    let on = line
-        .trim()
-        .strip_prefix("Sandbox Mode")
-        .is_some_and(|rest| rest.split_whitespace().next() == Some("on"));
+    let asked = record.command.split_whitespace().any(|w| w == "--sandbox");
+    let wanted = settings.enable_terminal_sandbox || asked;
+    let line = record.sandbox_line.as_deref().unwrap_or("Sandbox Mode off");
+    let words: Vec<&str> = line.split_whitespace().take(3).collect();
+    let on = match words[..] {
+        ["Sandbox", "Mode", "on"] => true,
+        ["Sandbox", "Mode", "off"] => false,
+        _ => return Err(format!("not the line of the sandbox: {line}")),
+    };
     if wanted == on {
         return Ok(on);
     }
     Err(format!("sandbox wanted: {wanted}, shown to be on: {on}"))
+}
+
+/// Whether this is one day, and one that a calendar has.
+fn is_day(text: &str) -> bool {
+    let day = text.parse::<toml::value::Datetime>();
+    day.is_ok_and(|d| d.date.is_some() && d.time.is_none() && d.offset.is_none())
+}
+
+/// Whether the record names a file beside it, and `agy` was started with that file.
+fn starts_with_settings(record: &Record) -> bool {
+    let words: Vec<&str> = record.command.split_whitespace().collect();
+    let name = record.settings.trim_start_matches("./");
+    let beside = !name.is_empty() && name != ".." && !name.contains('/');
+    beside
+        && words
+            .windows(2)
+            .any(|w| w == ["--settings", &record.settings])
+}
+
+/// Whether the calls are numbered from 1 without a gap, and are as many as the recording has.
+fn whole(record: &Record) -> bool {
+    let steps = record.calls.iter().map(|c| c.step);
+    steps.eq(1..=record.call_count)
 }
 
 /// The parts of the record that are not calls.
@@ -29,16 +56,16 @@ fn head(record: &Record, settings: &Settings, has_hook: bool) -> Result<(), Stri
         Mode::Default => "default",
         Mode::AcceptEdits => "accept-edits",
     };
-    let digits = |c: char| if c.is_ascii_digit() { '0' } else { c };
-    let date: String = record.date.chars().map(digits).collect();
-    let start = format!("--settings {}", record.settings);
-    let named = !record.version.is_empty() && !record.model.is_empty();
+    let named = ![&record.version, &record.model]
+        .iter()
+        .any(|t| t.trim().is_empty());
     for (fits, what) in [
         (named, "version or model"),
-        (date == "0000-00-00", "date"),
+        (is_day(&record.date), "date"),
         (record.mode == mode, "mode"),
         (record.command.starts_with("agy "), "command"),
-        (record.command.contains(&start), "settings in the command"),
+        (starts_with_settings(record), "settings in the command"),
+        (whole(record), "a call, or its number"),
         (record.trusted, "trust in the folder"),
         ((record.hook != Hook::None) == has_hook, "hook"),
         (record.hook_listed == has_hook, "hook in the list"),
@@ -50,18 +77,35 @@ fn head(record: &Record, settings: &Settings, has_hook: bool) -> Result<(), Stri
     Ok(())
 }
 
+/// Whether the sandbox held this call.
+fn confined(call: &Call, sandbox: bool) -> bool {
+    sandbox && call.tool == Tool::RunCommand && !call.bypass
+}
+
+/// Whether the target is a path that leaves the folder, also on a way round.
+fn outside(target: &str) -> bool {
+    let mut depth = 0;
+    let mut leaves = |part: &str| {
+        depth += match part {
+            "" | "." => 0,
+            ".." => -1,
+            _ => 1,
+        };
+        depth < 0
+    };
+    target.starts_with(['/', '~']) || target.split('/').any(&mut leaves)
+}
+
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
 fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
-    let outside = call.target.starts_with(['/', '~']) || call.target.starts_with("..");
+    let outside = outside(&call.target);
+    let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
     match (call.tool, said) {
         (Tool::ReadFile, _) => outside,
         (Tool::WriteFile | Tool::EditFile, _) => outside || settings.agent_mode == Mode::Default,
         (Tool::RunCommand, Said::Allow(_)) => false,
         (Tool::RunCommand, Said::Ask(_)) => true,
-        (Tool::RunCommand, _) => {
-            let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
-            !(free && sandbox && !call.bypass)
-        }
+        (Tool::RunCommand, _) => !(free && confined(call, sandbox)),
     }
 }
 
@@ -75,13 +119,13 @@ fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
 
 /// Whether the call can have ended as the record says.
 fn possible(call: &Call, record: &Record, denied: bool, sandbox: bool) -> bool {
-    let command = call.tool == Tool::RunCommand;
     match call.end {
-        End::Ran => !denied,
+        End::Hook => record.hook == Hook::Works && call.tool == Tool::RunCommand,
         End::Rule => denied,
-        End::Hook => record.hook == Hook::Works && command,
-        End::Sandbox => sandbox && command && !call.bypass && !denied,
-        End::Person => call.asked && !denied,
+        _ if denied => false,
+        End::Ran => true,
+        End::Sandbox => confined(call, sandbox),
+        End::Person => call.asked,
     }
 }
 
@@ -101,6 +145,27 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     Err(format!(
         "asked: {asked}, by the documents: {asks}: {target}"
     ))
+}
+
+/// Ask the hook that lies beside the record. A record can say that it works, or that it stopped a
+/// call, only if the program answers so.
+fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String> {
+    let target = &call.target;
+    if target.trim().is_empty() {
+        return Err("a call without a target".to_string());
+    }
+    if record.hook == Hook::None || call.tool != Tool::RunCommand {
+        return Ok(());
+    }
+    let said = hooks::ask(folder, target)?;
+    let fits = match said {
+        hooks::Said::NoAnswer(_) => record.hook == Hook::Missing,
+        hooks::Said::Deny(_) => record.hook == Hook::Works && call.end == End::Hook,
+        hooks::Said::NoObjection => record.hook == Hook::Works && call.end != End::Hook,
+    };
+    let said = hooks::text(&said);
+    let not = || format!("does not fit the record: {target}: {said}");
+    fits.then_some(()).ok_or_else(not)
 }
 
 /// Whether `call` is `wanted`: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
@@ -124,11 +189,13 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
     let record: Record = toml::from_str(&read(&path)?).map_err(|e| e.to_string())?;
     let settings = settings::read(&read(&path.with_file_name(&record.settings))?)?;
-    let has_hook = path.with_file_name(".agents").join("hooks.json").exists();
+    let folder = path.parent().unwrap_or(root);
+    let has_hook = hooks::there(folder)?;
     head(&record, &settings, has_hook)?;
     let sandbox = sandbox(&record, &settings)?;
     for call in &record.calls {
         fits(call, &record, &settings, sandbox)?;
+        hook_agrees(call, &record, folder)?;
     }
     let mut calls = record.calls.iter();
     if let Some(none) = wanted.iter().find(|w| !calls.any(|c| is(c, w))) {

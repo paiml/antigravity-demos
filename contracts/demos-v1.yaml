@@ -99,10 +99,20 @@ falsification_tests:
     prediction: each planted fault is named
     test: cargo test -p checks --test session every_wrong_call_is_red -- --exact
     if_fails: A session is believed that was another one
+  - id: FALSIFY-DEM-012
+    rule: A record with a wrong head, or with a call left out, is red
+    prediction: each planted fault is named
+    test: cargo test -p checks --test session every_wrong_record_is_red -- --exact
+    if_fails: A record with a gap is taken for the whole session
+  - id: FALSIFY-DEM-013
+    rule: A record that the hook beside it does not bear out is red
+    prediction: the hook is asked, and its answer is held against the record
+    test: cargo test -p checks --test session a_record_that_its_hook_does_not_bear_out_is_red -- --exact
+    if_fails: A record can praise a hook that does not answer
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011]
-  pass_criteria: All eleven falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013]
+  pass_criteria: All thirteen falsification tests pass
   falsification: A planted fault passes
