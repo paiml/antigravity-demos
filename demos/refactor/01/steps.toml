@@ -1,0 +1,53 @@
+# The map of the old tool that the agent made, held against the tool itself.
+schema_version = 1
+demo = "refactor-01"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "nothing-changed"
+kind = "run"
+type = "sha256sum legacy/src/main.rs"
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "functions"
+kind = "run"
+type = "grep -n '^fn ' legacy/src/main.rs"
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "map-is-right"
+kind = "run"
+type = "$CHECK map demos/refactor/01/map.md legacy/src/main.rs"
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "wrong-map"
+kind = "run"
+type = "sed 's/do_week/do_weak/' demos/refactor/01/map.md > wrong.md"
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-map-is-red"
+kind = "run"
+type = "$CHECK map wrong.md legacy/src/main.rs"
+exit = 1
+timeout_s = 300

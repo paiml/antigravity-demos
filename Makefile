@@ -1,5 +1,5 @@
 # `make gate` is the definition of done.
-.PHONY: gate lint hygiene coverage contracts supply-chain comply
+.PHONY: gate lint hygiene coverage contracts supply-chain comply demos
 
 gate: lint hygiene coverage contracts supply-chain comply
 
@@ -11,9 +11,9 @@ lint:
 hygiene:
 	cargo run -q --locked -p checks -- hygiene
 
-# Every line of every crate runs in a test.
+# Every line runs in a test. The old tool has no line target: its answers are held, not its lines.
 coverage:
-	cargo llvm-cov --workspace --locked --fail-under-lines 100
+	cargo llvm-cov --workspace --exclude legacy --locked --fail-under-lines 100
 
 # Each contract is valid, and each test it names exists and passes.
 contracts:
@@ -22,8 +22,12 @@ contracts:
 supply-chain:
 	cargo deny --locked check
 
-
 # The index is built new each time: a check on an old one says nothing about this tree.
 comply:
 	pmat query run --rebuild-index --limit 1
 	pmat comply check
+
+# Each demo prints again what is recorded of it. In `gate` when the last demo of the part stands:
+# until then a demo without its steps is red here, and that is right.
+demos:
+	cargo run -q --locked -p checks -- demos
