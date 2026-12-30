@@ -69,10 +69,8 @@ fn is_whole(line: &str) -> bool {
 /// Any other form than the one above, no entry, or a test that is another command.
 pub fn read(yaml: &str) -> Result<Vec<Test<'_>>, String> {
     let ascii = |l: &str| l.chars().all(|c| c != '\\' && matches!(c, ' '..='~'));
-    if let Some(line) = yaml
-        .split_terminator('\n')
-        .find(|l| !ascii(l) || !is_whole(l))
-    {
+    let mut all = yaml.split_terminator('\n');
+    if let Some(line) = all.find(|l| !ascii(l) || !is_whole(l)) {
         return Err(format!("not a plain line: {line:?}"));
     }
     if yaml.matches("falsification_tests").count() != 1 {
