@@ -50,18 +50,26 @@ fn head(record: &Record, settings: &Settings, has_hook: bool) -> Result<(), Stri
     Ok(())
 }
 
+/// Whether the sandbox held this call.
+fn confined(call: &Call, sandbox: bool) -> bool {
+    sandbox && call.tool == Tool::RunCommand && !call.bypass
+}
+
+/// Whether the target is a path that leaves the folder.
+fn outside(target: &str) -> bool {
+    target.starts_with(['/', '~']) || target.starts_with("..")
+}
+
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
 fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
-    let outside = call.target.starts_with(['/', '~']) || call.target.starts_with("..");
+    let outside = outside(&call.target);
+    let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
     match (call.tool, said) {
         (Tool::ReadFile, _) => outside,
         (Tool::WriteFile | Tool::EditFile, _) => outside || settings.agent_mode == Mode::Default,
         (Tool::RunCommand, Said::Allow(_)) => false,
         (Tool::RunCommand, Said::Ask(_)) => true,
-        (Tool::RunCommand, _) => {
-            let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
-            !(free && sandbox && !call.bypass)
-        }
+        (Tool::RunCommand, _) => !(free && confined(call, sandbox)),
     }
 }
 
@@ -75,13 +83,13 @@ fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
 
 /// Whether the call can have ended as the record says.
 fn possible(call: &Call, record: &Record, denied: bool, sandbox: bool) -> bool {
-    let command = call.tool == Tool::RunCommand;
     match call.end {
-        End::Ran => !denied,
+        End::Hook => record.hook == Hook::Works && call.tool == Tool::RunCommand,
         End::Rule => denied,
-        End::Hook => record.hook == Hook::Works && command,
-        End::Sandbox => sandbox && command && !call.bypass && !denied,
-        End::Person => call.asked && !denied,
+        _ if denied => false,
+        End::Ran => true,
+        End::Sandbox => confined(call, sandbox),
+        End::Person => call.asked,
     }
 }
 

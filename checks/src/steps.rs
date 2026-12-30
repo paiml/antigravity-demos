@@ -2,6 +2,7 @@
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::path::{Component, Path};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -18,13 +19,21 @@ pub struct Demo {
 #[serde(deny_unknown_fields)]
 pub struct Environment {
     pub image: Option<String>,
-    pub network: String,
+    /// `none`, or `full` with a reason. It is said for the reader; nothing here shuts the network.
+    pub network: Network,
     pub network_reason: Option<String>,
     pub workdir: String,
     pub cols: u32,
     pub rows: u32,
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Network {
+    None,
+    Full,
 }
 
 /// One command line, the exit code it must have, and how long it may take.
@@ -45,10 +54,28 @@ pub enum Kind {
     Run,
 }
 
+/// What is wrong with the place: a folder outside the copy, or a network without a reason.
+fn place(place: &Environment) -> Option<&'static str> {
+    let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+    if !Path::new(&place.workdir).components().all(inside) {
+        return Some("workdir is not inside the repository");
+    }
+    let reason = place.network_reason.as_deref().unwrap_or_default().trim();
+    (place.network == Network::Full && reason.is_empty()).then_some("a network without a reason")
+}
+
+/// What is wrong with a step. The program `timeout` takes 0 for no limit at all.
+fn fault(step: &Step) -> Option<&'static str> {
+    if step.line.trim().is_empty() || step.line.contains('\n') {
+        return Some("not one command line");
+    }
+    (step.timeout_s == 0).then_some("no time limit")
+}
+
 /// Read the steps of the demo `name`.
 ///
 /// # Errors
-/// Not the known form, another demo's name, a command of more than one line, or no step.
+/// Not the known form, another demo's name, a place or a step with a fault, or no step.
 pub fn read(text: &str, name: &str) -> Result<Demo, String> {
     let demo: Demo = toml::from_str(text).map_err(|e| e.to_string())?;
     if demo.schema_version != 1 || demo.demo != name {
@@ -57,12 +84,11 @@ pub fn read(text: &str, name: &str) -> Result<Demo, String> {
     if demo.steps.is_empty() {
         return Err("no step".to_string());
     }
-    match demo
-        .steps
-        .iter()
-        .find(|s| s.line.trim().is_empty() || s.line.contains('\n'))
-    {
-        Some(step) => Err(format!("step {}: not one command line", step.id)),
+    if let Some(fault) = place(&demo.environment) {
+        return Err(fault.to_string());
+    }
+    match demo.steps.iter().find_map(|s| Some((&s.id, fault(s)?))) {
+        Some((id, fault)) => Err(format!("step {id}: {fault}")),
         None => Ok(demo),
     }
 }

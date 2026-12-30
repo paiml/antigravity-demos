@@ -13,17 +13,23 @@ const PLAN: &str = "\
 ";
 
 fn check(name: &str, plan: &str) -> Result<String, String> {
+    look(name, plan, PINS)
+}
+
+fn look(name: &str, plan: &str, pins: &str) -> Result<String, String> {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("plan-{name}"));
     for (file, text) in [
         ("plan.md", plan),
         ("start/Cargo.toml", ""),
         ("start/legacy/src/main.rs", SOURCE),
-        ("start/legacy/tests/pins.rs", PINS),
+        ("start/legacy/tests/pins.rs", pins),
     ] {
         let path = root.join(file);
         fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         fs::write(path, text).expect("file");
     }
+    let _ = fs::remove_file(root.join("start/out"));
+    std::os::unix::fs::symlink("../plan.md", root.join("start/out")).expect("link");
     checks::run(&root, &["plan", "plan.md", "start"])
 }
 
@@ -38,12 +44,14 @@ fn every_wrong_plan_is_red() {
         ("`main`, `week`", "`main`, `weak`", "no such function: weak"),
         ("`main`, `week`", "", "no such function: "),
         ("Cargo.toml", "Cargo.lock", "no such file: Cargo.lock"),
+        ("Cargo.toml", "out", "no such file: out"),
         ("core/src/lib.rs", "core/../x.rs", "no such file: core/"),
         ("core/src/lib.rs", "core/notes", "no such file: core/notes"),
         ("`week_total`", "`helper`", "no such test: helper"),
         ("`week_total`", "", "no such test: "),
         ("| yes |", "| maybe |", "yes or no: maybe"),
         ("| yes |", "|", "not six cells"),
+        ("Move the total", "", "no number or no text"),
         ("| step |", "| row |", "no step"),
     ] {
         let plan = PLAN.replace(from, to);
@@ -51,5 +59,8 @@ fn every_wrong_plan_is_red() {
         let fault = check("wrong", &plan).expect_err(to);
         assert!(fault.contains(says), "{to}: {fault}");
     }
+    let all = PLAN.replace("week_total", "all");
+    let fault = look("none", &all, "fn helper() {\n}\n").expect_err("no test");
+    assert!(fault.contains("no test in the code"), "{fault}");
     assert!(checks::run(Path::new("nowhere"), &["plan", "a", "b"]).is_err());
 }
