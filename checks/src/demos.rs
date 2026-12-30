@@ -54,9 +54,9 @@ fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(to)
 }
 
-/// What a step sees of the outside: where the programs are. The rest is in `steps.toml`.
+/// What a step sees of the outside: where the programs are, and where temporary files go. The rest is in `steps.toml`.
 fn outside() -> impl Iterator<Item = (&'static str, OsString)> {
-    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME"];
+    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR"];
     names.into_iter().filter_map(|n| Some((n, var_os(n)?)))
 }
 

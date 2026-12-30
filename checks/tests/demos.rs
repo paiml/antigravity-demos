@@ -52,6 +52,10 @@ fn a_step_sees_the_copy_and_nothing_else() {
     let step = "cat note; echo x > demos/part/01/commands.out; exit 3";
     let root = repo("writes", step, &format!("$ {step}\nhello\n[exit 3]\n"));
     assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
+    let place = std::env::var("TMPDIR").unwrap_or_default();
+    let step = "echo [$TMPDIR]; exit 3";
+    let root = repo("place", step, &format!("$ {step}\n[{place}]\n[exit 3]\n"));
+    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
 }
 
 #[test]
