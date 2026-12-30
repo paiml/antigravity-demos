@@ -1,0 +1,107 @@
+//! The commands: read the words and the data file, ask `workout-core`, print the answer.
+
+pub mod args;
+
+use args::Args;
+use std::fs;
+use std::io::ErrorKind;
+use workout_core::{Log, Session, Unit, Weight, exercise, sets};
+
+const USAGE: &str = "\
+usage:
+  workout log <exercise> --sets 5x5 --kg 80 --on <date>
+  workout log <exercise> --sets 5x5 --lb 175 --on <date>
+";
+
+/// Why a command did not work. Code 1 is a problem with the data, code 2 with the command line.
+#[derive(Debug, PartialEq)]
+pub struct Fault {
+    pub code: u8,
+    pub text: String,
+}
+
+impl Fault {
+    fn usage(text: impl Into<String>) -> Self {
+        Self {
+            code: 2,
+            text: text.into() + "\n",
+        }
+    }
+
+    fn data(text: impl Into<String>) -> Self {
+        Self {
+            code: 1,
+            text: text.into() + "\n",
+        }
+    }
+}
+
+type Answer = Result<String, Fault>;
+
+/// A command gets the words behind its name, and the data file.
+type Command = fn(&[String], &str) -> Answer;
+
+const COMMANDS: &[(&str, Command)] = &[("log", log)];
+
+/// Run one command on the data file. Gives the text to print.
+///
+/// # Errors
+/// A `Fault`, with the exit code and the reason.
+pub fn run(words: &[String], file: &str) -> Answer {
+    let known = |word: &String| COMMANDS.iter().find(|(name, _)| name == word);
+    let usage = Fault {
+        code: 2,
+        text: USAGE.to_string(),
+    };
+    let (_, command) = words.first().and_then(known).ok_or(usage)?;
+    command(&words[1..], file)
+}
+
+/// The log in the data file; a file that is not there yet is an empty log.
+fn load(file: &str) -> Result<Log, Fault> {
+    match fs::read_to_string(file) {
+        Ok(text) => Log::parse(&text).map_err(|e| Fault::data(format!("{file}: {e}"))),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Log::default()),
+        Err(_) => Err(Fault::data(format!("cannot read {file}"))),
+    }
+}
+
+fn save(log: &Log, file: &str) -> Result<(), Fault> {
+    fs::write(file, log.to_string()).map_err(|_| Fault::data(format!("cannot write {file}")))
+}
+
+/// The new session, with the first thing that is wrong with it.
+fn session(args: &Args) -> Result<Session, String> {
+    let exercise = exercise(args.name())?;
+    let (sets, reps) = sets(args.value("--sets"))?;
+    let weight = match (args.has("--kg"), args.has("--lb")) {
+        (true, false) => Weight::new(args.value("--kg"), Unit::Kg),
+        (false, true) => Weight::new(args.value("--lb"), Unit::Lb),
+        _ => Err("give --kg or --lb".to_string()),
+    }?;
+    let date = args.value("--on").parse()?;
+    Ok(Session {
+        date,
+        exercise,
+        sets,
+        reps,
+        weight,
+    })
+}
+
+fn log(words: &[String], file: &str) -> Answer {
+    let args = Args::read(words, &["name", "--sets=", "--kg=", "--lb=", "--on="])?;
+    let session = session(&args).map_err(Fault::usage)?;
+    let Session {
+        date,
+        exercise,
+        sets,
+        reps,
+        weight,
+    } = &session;
+    let answer = format!("logged {exercise} {sets}x{reps} {weight} on {date}\n");
+    let mut log = load(file)?;
+    log.add(session);
+    save(&log, file)?;
+    Ok(answer)
+}
