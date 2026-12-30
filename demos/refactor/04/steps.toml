@@ -1,0 +1,200 @@
+# The rules move out of the printing code into a library, and no pinned answer changes.
+schema_version = 1
+demo = "refactor-04"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CARGO_TERM_COLOR = "never", LC_ALL = "C" }
+
+[[step]]
+id = "start"
+kind = "run"
+type = '''make -s -f demos/refactor/04/start.mk start-04'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "pins-before"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "rules-before"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p workout-core --test rules > rules.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "rules-are-red"
+kind = "run"
+type = '''sort rules.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "sums-in-the-program"
+kind = "run"
+type = '''grep -rhE ' [*/%]=? ' start/legacy/src | grep -vc '^ *//''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "old-answers"
+kind = "run"
+type = '''make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log | tee old.txt'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "take-the-patch"
+kind = "run"
+type = '''git -C start add -A && git -C start apply --index ../demos/refactor/04/split.patch'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "tests-as-they-were"
+kind = "run"
+type = '''cmp demos/refactor/02/pins.rs start/legacy/tests/pins.rs && diff -r demos/refactor/04/core/tests start/core/tests'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "pins-after"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "pins-are-green"
+kind = "run"
+type = '''sort pins.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "rules-after"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p workout-core --test rules > rules.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "rules-are-green"
+kind = "run"
+type = '''sort rules.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "no-sum-in-the-program"
+kind = "run"
+type = '''grep -rhE ' [*/%]=? ' start/legacy/src | grep -v '^ *//''''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "library-only-answers"
+kind = "run"
+type = '''grep -rnE 'print!|println!|dbg!|std(in|out|err)|fs::|File|env::|exit\(|SystemTime|Instant' start/core/src'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "wrong-dates"
+kind = "run"
+type = '''sed -i.was 's/^pub fn is_date(.*{$/& let text = "2026-03-02";/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn is_date(' start/core/src'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-dates-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "wrong-dates-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-dates-undone"
+kind = "run"
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-monday"
+kind = "run"
+type = '''sed -i.was 's/^pub fn monday(.*{$/& let date = "2020-01-01";/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn monday(' start/core/src'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-monday-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "wrong-monday-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-monday-undone"
+kind = "run"
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-week"
+kind = "run"
+type = '''sed -i.was 's/^pub fn week(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn week(' start/core/src'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-week-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "wrong-week-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-week-undone"
+kind = "run"
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "old-total-stays"
+kind = "run"
+type = '''WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved''''
+exit = 0
+timeout_s = 300

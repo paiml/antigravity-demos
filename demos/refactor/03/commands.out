@@ -1,0 +1,39 @@
+$ cargo build -q --locked -p checks > build.log 2>&1
+[exit 0]
+$ make -s -f demos/refactor/03/start.mk start-03
+[exit 0]
+$ cd start && sha256sum -c ../demos/refactor/03/after.sha256
+legacy/src/main.rs: OK
+[exit 0]
+$ $CHECK plan demos/refactor/03/plan-1.md start
+ok 12 steps
+[exit 0]
+$ grep '| *yes *|' demos/refactor/03/plan-1.md > refused.txt; grep week_bug_pin_lb_not_converted_in_total_kg refused.txt | grep -i pound
+| 12 | Fix the week total bug by converting pounds to kilos (`to_kg()`) in `core` and update the two bug-pin assertions | - | core/src/week.rs, legacy/tests/pins.rs | yes | week_borders_first_and_last_day_text_and_json, week_calendar_rollovers_and_missing_file, week_bug_pin_lb_not_converted_in_total_kg, data_file_quirk_negative_numbers_accepted_by_reader, end_to_end_user_workflow |
+[exit 0]
+$ grep -c . refused.txt | grep -x 1
+1
+[exit 0]
+$ $CHECK plan demos/refactor/03/plan-2.md start
+ok 11 steps
+[exit 0]
+$ grep '| *yes *|' demos/refactor/03/plan-2.md
+[exit 1]
+$ diff demos/refactor/03/plan-1.md demos/refactor/03/plan-2.md
+10c10
+< | 8 | Move weekly session filtering and volume total calculation into `core` (keeping raw weight sum so output stays unchanged) | do_week | core/src/week.rs, legacy/src/main.rs | no | week_borders_first_and_last_day_text_and_json, week_calendar_rollovers_and_missing_file, week_bug_pin_lb_not_converted_in_total_kg, data_file_quirk_negative_numbers_accepted_by_reader, end_to_end_user_workflow |
+---
+> | 8 | Move weekly session filtering and volume total calculation into `core` (preserving the raw weight sum without `lb`-to-`kg` conversion) | do_week | core/src/week.rs, legacy/src/main.rs | no | week_borders_first_and_last_day_text_and_json, week_calendar_rollovers_and_missing_file, week_bug_pin_lb_not_converted_in_total_kg, data_file_quirk_negative_numbers_accepted_by_reader, end_to_end_user_workflow |
+13,14c13
+< | 11 | Move `purge` cutoff partitioning (`date < before` vs kept in original order) into `core` | do_purge | core/src/session.rs, legacy/src/main.rs | no | purge_before_date_border_keeps_exact_day_and_preserves_order_and_units, purge_missing_file_creates_empty_file, purge_arg_date_and_file_errors, end_to_end_user_workflow |
+< | 12 | Fix the week total bug by converting pounds to kilos (`to_kg()`) in `core` and update the two bug-pin assertions | - | core/src/week.rs, legacy/tests/pins.rs | yes | week_borders_first_and_last_day_text_and_json, week_calendar_rollovers_and_missing_file, week_bug_pin_lb_not_converted_in_total_kg, data_file_quirk_negative_numbers_accepted_by_reader, end_to_end_user_workflow |
+\ No newline at end of file
+---
+> | 11 | Move `purge` cutoff partitioning (`date < before` vs kept in original order) into `core` | do_purge | core/src/session.rs, legacy/src/main.rs | no | purge_before_date_border_keeps_exact_day_and_preserves_order_and_units, purge_missing_file_creates_empty_file, purge_arg_date_and_file_errors, end_to_end_user_workflow |
+\ No newline at end of file
+[exit 1]
+$ sed 's/do_week/do_weak/' demos/refactor/03/plan-2.md > wrong.md
+[exit 0]
+$ $CHECK plan wrong.md start
+RED no such function: do_weak, in step 2 | Move YYYY-MM-DD date parsing and calendar validation (1970–2099, leap years) into core | do_log, do_weak, do_import, do_purge | core/src/date.rs, core/src/lib.rs, legacy/src/main.rs | no | log_kg_and_lb_creates_appends_and_normalizes_numbers, log_date_validation_errors, week_borders_first_and_last_day_text_and_json, week_calendar_rollovers_and_missing_file, week_arg_date_and_file_errors, import_from_file_and_stdin_all_valid, import_partial_writes_valid_rows_and_exits_one, purge_before_date_border_keeps_exact_day_and_preserves_order_and_units, purge_arg_date_and_file_errors, end_to_end_user_workflow
+[exit 1]

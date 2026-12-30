@@ -1,0 +1,109 @@
+$ make -s -f demos/refactor/02/start.mk start-02
+[exit 0]
+$ cd start && sha256sum -c ../demos/refactor/02/after.sha256
+legacy/src/main.rs: OK
+[exit 0]
+$ mkdir start/legacy/tests && cp demos/refactor/02/pins.rs start/legacy/tests/
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 0]
+$ sort pins.log | grep '^test .* ok$'
+test best_empty_missing_and_errors ... ok
+test best_text_and_json_lb_conversion_ties_sorting_and_week_borders ... ok
+test data_file_quirk_negative_numbers_accepted_by_reader ... ok
+test end_to_end_user_workflow ... ok
+test import_arg_and_io_errors ... ok
+test import_from_file_and_stdin_all_valid ... ok
+test import_partial_writes_valid_rows_and_exits_one ... ok
+test log_argument_errors ... ok
+test log_cannot_write ... ok
+test log_date_validation_errors ... ok
+test log_kg_and_lb_creates_appends_and_normalizes_numbers ... ok
+test log_quirk_appends_without_newline_if_file_lacks_trailing_newline ... ok
+test log_validation_errors ... ok
+test purge_arg_date_and_file_errors ... ok
+test purge_before_date_border_keeps_exact_day_and_preserves_order_and_units ... ok
+test purge_missing_file_creates_empty_file ... ok
+test show_arg_and_file_errors ... ok
+test show_missing_file_and_no_matches ... ok
+test show_text_and_json_sorting_week_borders_and_units ... ok
+test usage_when_no_args_or_unknown_command ... ok
+test week_arg_date_and_file_errors ... ok
+test week_borders_first_and_last_day_text_and_json ... ok
+test week_bug_pin_lb_not_converted_in_total_kg ... ok
+test week_calendar_rollovers_and_missing_file ... ok
+[exit 0]
+$ sed 's/dates\[k\] <= to/dates[k] < to/' legacy/src/main.rs > start/legacy/src/main.rs
+[exit 0]
+$ diff legacy/src/main.rs start/legacy/src/main.rs
+512c512
+<         if dates[k] >= from && dates[k] <= to {
+---
+>         if dates[k] >= from && dates[k] < to {
+[exit 1]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test end_to_end_user_workflow ... FAILED
+test week_borders_first_and_last_day_text_and_json ... FAILED
+[exit 0]
+$ sed 's/total += weights/total += if units[k] == "lb" { 0.45359237 } else { 1.0 } * weights/' legacy/src/main.rs > start/legacy/src/main.rs
+[exit 0]
+$ diff legacy/src/main.rs start/legacy/src/main.rs
+524c524
+<             total += weights[k] * sets[k] as f64 * reps[k] as f64;
+---
+>             total += if units[k] == "lb" { 0.45359237 } else { 1.0 } * weights[k] * sets[k] as f64 * reps[k] as f64;
+[exit 1]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test end_to_end_user_workflow ... FAILED
+test week_bug_pin_lb_not_converted_in_total_kg ... FAILED
+[exit 0]
+$ sed 's/"week of {}"/"week from {}"/' legacy/src/main.rs > start/legacy/src/main.rs
+[exit 0]
+$ diff legacy/src/main.rs start/legacy/src/main.rs
+325c325
+<                 println!("week of {}", week);
+---
+>                 println!("week from {}", week);
+[exit 1]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
+test end_to_end_user_workflow ... FAILED
+test show_text_and_json_sorting_week_borders_and_units ... FAILED
+[exit 0]
+$ sed 's/dates\[k\] < before/dates[k] <= before/' legacy/src/main.rs > start/legacy/src/main.rs
+[exit 0]
+$ diff legacy/src/main.rs start/legacy/src/main.rs
+934c934
+<         if dates[k] < before {
+---
+>         if dates[k] <= before {
+[exit 1]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test end_to_end_user_workflow ... FAILED
+test purge_before_date_border_keeps_exact_day_and_preserves_order_and_units ... FAILED
+[exit 0]
+$ sed 's/line {}: bad weight/line {}: wrong weight/' legacy/src/main.rs > start/legacy/src/main.rs
+[exit 0]
+$ diff legacy/src/main.rs start/legacy/src/main.rs
+814c814
+<             eprintln!("line {}: bad weight: {}", n, p[3]);
+---
+>             eprintln!("line {}: wrong weight: {}", n, p[3]);
+[exit 1]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test import_partial_writes_valid_rows_and_exits_one ... FAILED
+[exit 0]
+$ cp legacy/src/main.rs start/legacy/src/main.rs
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1
+[exit 0]

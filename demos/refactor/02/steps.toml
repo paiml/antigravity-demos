@@ -1,0 +1,200 @@
+# The tests that the agent wrote for the old tool: green on it, and red on each planted change.
+schema_version = 1
+demo = "refactor-02"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CARGO_TERM_COLOR = "never", LC_ALL = "C" }
+
+[[step]]
+id = "start"
+kind = "run"
+type = '''make -s -f demos/refactor/02/start.mk start-02'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "source-as-it-was"
+kind = "run"
+type = '''cd start && sha256sum -c ../demos/refactor/02/after.sha256'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "take-the-pins"
+kind = "run"
+type = '''mkdir start/legacy/tests && cp demos/refactor/02/pins.rs start/legacy/tests/'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "run-the-pins"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "all-green"
+kind = "run"
+type = '''sort pins.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "week-border"
+kind = "run"
+type = '''sed 's/dates\[k\] <= to/dates[k] < to/' legacy/src/main.rs > start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "week-border-is-planted"
+kind = "run"
+type = '''diff legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "week-border-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "week-border-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "pounds"
+kind = "run"
+type = '''sed 's/total += weights/total += if units[k] == "lb" { 0.45359237 } else { 1.0 } * weights/' legacy/src/main.rs > start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "pounds-is-planted"
+kind = "run"
+type = '''diff legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "pounds-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "pounds-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "printed-line"
+kind = "run"
+type = '''sed 's/"week of {}"/"week from {}"/' legacy/src/main.rs > start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "printed-line-is-planted"
+kind = "run"
+type = '''diff legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "printed-line-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "printed-line-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "purge-one-day-more"
+kind = "run"
+type = '''sed 's/dates\[k\] < before/dates[k] <= before/' legacy/src/main.rs > start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "purge-one-day-more-is-planted"
+kind = "run"
+type = '''diff legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "purge-one-day-more-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "purge-one-day-more-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "import-message"
+kind = "run"
+type = '''sed 's/line {}: bad weight/line {}: wrong weight/' legacy/src/main.rs > start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "import-message-is-planted"
+kind = "run"
+type = '''diff legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "import-message-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "import-message-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "old-tool-again"
+kind = "run"
+type = '''cp legacy/src/main.rs start/legacy/src/main.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "green-again"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --test pins > pins.log 2>&1'''
+exit = 0
+timeout_s = 300
