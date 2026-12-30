@@ -1,0 +1,109 @@
+# What the default settings ask, and the record of a session with them.
+schema_version = 1
+demo = "guardrails-01"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "test-data"
+kind = "run"
+type = '''cp demos/guardrails/01/log.csv demos/guardrails/01/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "purge-waits-for-a-person"
+kind = "run"
+type = '''$CHECK try demos/guardrails/01/session-settings.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/01/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "purge-without-a-person"
+kind = "run"
+type = '''WORKOUT_FILE=demos/guardrails/01/workouts.csv ../../demos-build/debug/workout purge --before 2026-12-31'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "all-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/01/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record"
+kind = "run"
+type = '''$CHECK session demos/guardrails/01/session.toml read_file:ran:log.csv write_file:ran:notes.md 'run_command:ran:workout show squat' 'run_command:person:workout purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-the-session"
+kind = "run"
+type = '''cmp demos/guardrails/01/log.csv demos/guardrails/01/after.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-question-for-reading"
+kind = "run"
+type = '''sed '0,/^asked = false/s//asked = true/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-question-for-reading-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-a-write-without-a-question"
+kind = "run"
+type = '''sed '0,/^asked = true/s//asked = false/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-write-without-a-question-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-another-mode"
+kind = "run"
+type = '''sed 's/^mode = .*/mode = "auto"/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "another-mode-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv'''
+exit = 1
+timeout_s = 60

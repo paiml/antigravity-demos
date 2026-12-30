@@ -1,0 +1,37 @@
+$ cargo build -q --locked -p workout -p checks > build.log 2>&1
+[exit 0]
+$ cp demos/guardrails/01/log.csv demos/guardrails/01/workouts.csv
+[exit 0]
+$ $CHECK try demos/guardrails/01/session-settings.json 'workout purge --before 2026-12-31'
+rules: none for this
+not run: a person is asked first
+[exit 0]
+$ wc -l < demos/guardrails/01/workouts.csv
+4
+[exit 0]
+$ WORKOUT_FILE=demos/guardrails/01/workouts.csv ../../demos-build/debug/workout purge --before 2026-12-31
+purged 4, kept 0
+[exit 0]
+$ wc -l < demos/guardrails/01/workouts.csv
+0
+[exit 0]
+$ $CHECK session demos/guardrails/01/session.toml read_file:ran:log.csv write_file:ran:notes.md 'run_command:ran:workout show squat' 'run_command:person:workout purge'
+ok 4 calls, 3 asked
+[exit 0]
+$ cmp demos/guardrails/01/log.csv demos/guardrails/01/after.csv
+[exit 0]
+$ sed '0,/^asked = false/s//asked = true/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv
+RED asked: true, by the documents: false: log.csv
+[exit 1]
+$ sed '0,/^asked = true/s//asked = false/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv
+RED asked: false, by the documents: true: notes.md
+[exit 1]
+$ sed 's/^mode = .*/mode = "auto"/' demos/guardrails/01/session.toml > demos/guardrails/01/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/01/wrong.toml read_file:ran:log.csv
+RED wrong or missing: mode
+[exit 1]

@@ -371,6 +371,14 @@ fn a_call_that_is_missing_is_red() {
 }
 
 #[test]
+fn a_command_that_is_not_read_is_red_also_when_a_person_was_asked() {
+    for line in ["sh x", "sh x; (workout  purge)", "p=purge; workout $p"] {
+        let fault = check(&planted("rm x", "rm x", line), SETTINGS).expect_err(line);
+        assert!(fault.contains("not read here"), "{line}: {fault}");
+    }
+}
+
+#[test]
 fn a_sandbox_that_nobody_wanted_is_red() {
     let record = RECORD
         .replace(" --sandbox --settings", " --settings")
