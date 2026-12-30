@@ -178,10 +178,10 @@ pub fn ask(folder: &Path, line: &str) -> Result<Said, String> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(failed)?;
-    if let Some(mut input) = program.stdin.take() {
-        // A program that is missing reads nothing. Its exit code tells, not this.
-        input.write_all(call(line).as_bytes()).ok();
-    }
+    let mut input = program.stdin.take().ok_or("no input")?;
+    // A program that is missing reads nothing. Its exit code tells, not this.
+    input.write_all(call(line).as_bytes()).ok();
+    drop(input);
     let done = program.wait_with_output().map_err(failed)?;
     read(done.status.code(), &done.stdout)
 }
