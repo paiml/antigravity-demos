@@ -1,4 +1,4 @@
-//! One command line, run the way a person types it.
+//! One command, given as words, so that no shell reads a word as more than a word.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,16 +10,17 @@ pub struct Ran {
     pub text: String,
 }
 
-/// Anything that can run a command line in a folder. Tests bring their own.
-pub type Runner<'a> = &'a dyn Fn(&Path, &str) -> Result<Ran, String>;
+/// Anything that can run a command in a folder. Tests bring their own.
+pub type Runner<'a> = &'a dyn Fn(&Path, &[&str]) -> Result<Ran, String>;
 
-/// Run `line` with `sh` in `dir`.
+/// Run `words` in `dir`. The shell only joins the two streams.
 ///
 /// # Errors
-/// When the shell does not start, or when a signal ends it.
-pub fn run(dir: &Path, line: &str) -> Result<Ran, String> {
-    let line = format!("exec 2>&1\n{line}");
-    collect(Command::new("sh").args(["-c", &line]).current_dir(dir))
+/// When the shell does not start, or when a signal ends the command.
+pub fn run(dir: &Path, words: &[&str]) -> Result<Ran, String> {
+    let mut shell = Command::new("sh");
+    shell.args(["-c", "exec \"$@\" 2>&1", "sh"]).args(words);
+    collect(shell.current_dir(dir))
 }
 
 /// Run a command to its end and keep what it wrote to standard output.
