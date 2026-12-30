@@ -34,5 +34,6 @@ fn the_program_is_green_or_red() {
     assert!(!usage.status.success());
     assert!(String::from_utf8_lossy(&usage.stderr).starts_with("RED usage"));
     assert!(!check(&["contracts"]).status.success());
+    assert!(!check(&["no-such-check"]).status.success());
     assert!(check(&["help"]).status.success());
 }
