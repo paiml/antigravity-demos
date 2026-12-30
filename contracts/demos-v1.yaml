@@ -1,0 +1,74 @@
+metadata:
+  version: 1.0.0
+  kind: pattern
+  created: '2026-12-30'
+  author: Pragmatic AI Labs
+  description: A demo prints what is written down, a map tells the truth, and no file holds a secret
+  references: [Popper (1959) The Logic of Scientific Discovery]
+equations:
+  demo_holds:
+    formula: 'green(d) = printed(d) = written(d) and forall s in steps(d), exit(s) = expected(s)'
+    domain: each folder d in demos/part/number, typed in a clean copy
+    codomain: green or red
+    invariants: [no demo is red, a stray file is red, an unknown key in steps.toml is red]
+  map_is_true:
+    formula: 'green(m, f) = rows(m) = functions(f) and risks(m) > 0 and forall r in risks(m), code(r) in line(f, r)'
+    domain: a map m of a source file f
+    codomain: green or red
+    invariants: [a missing, wrong or invented function is red]
+  tree_is_clean:
+    formula: 'green(t) = files(t) > 0 and forall f in files(t), not private(f)'
+    domain: all files t that git has
+    codomain: green or red
+    invariants: [what was found is not printed]
+proof_obligations:
+  - type: invariant
+    property: A demo is green only when it prints exactly its commands.out
+    formal: 'forall d, green(d) implies printed(d) = written(d)'
+    applies_to: demo_holds
+  - type: invariant
+    property: A map is green only when every row is right
+    formal: 'forall m f, green(m, f) implies rows(m) = functions(f)'
+    applies_to: map_is_true
+  - type: invariant
+    property: A tree is green only when it has files and none of them holds a key, a home folder or a mail address
+    formal: 'forall t, green(t) implies files(t) > 0'
+    applies_to: tree_is_clean
+falsification_tests:
+  - id: FALSIFY-DEM-001
+    rule: Other output, another exit code, a stray file and no demo are red
+    prediction: each planted fault gives an error
+    test: cargo test -p checks --test demos every_fault_is_red -- --exact
+    if_fails: A film can show what the repository does not do
+  - id: FALSIFY-DEM-002
+    rule: A steps.toml in any other form is red
+    prediction: each wrong form gives an error
+    test: cargo test -p checks --test steps every_other_form_is_red -- --exact
+    if_fails: A step can be skipped without a word
+  - id: FALSIFY-DEM-003
+    rule: A map with one wrong row, or a risk that is not in its line, is red
+    prediction: each planted fault is named
+    test: cargo test -p checks --test map every_wrong_map_is_red -- --exact
+    if_fails: The answer of an agent is believed and not checked
+  - id: FALSIFY-DEM-004
+    rule: A private text in a file is red and is not printed
+    prediction: each planted text is found, and the error does not repeat it
+    test: cargo test -p checks --test hygiene each_private_text_is_red_and_not_printed -- --exact
+    if_fails: A key is published
+  - id: FALSIFY-DEM-005
+    rule: A tree without files is red
+    prediction: the check says that it looked at nothing
+    test: cargo test -p checks --test hygiene no_file_is_red -- --exact
+    if_fails: The check is green because it did not look
+  - id: FALSIFY-DEM-006
+    rule: Another path or check that is left out of pmat is red
+    prediction: the settings are this list and no more
+    test: cargo test -p checks --test settings one_file_and_three_checks_are_left_out -- --exact
+    if_fails: An exemption grows in silence
+qa_gate:
+  id: F-DEM-001
+  name: Demos, maps and files are held against the repository
+  description: Each planted fault is refused
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006]
+  pass_criteria: All six falsification tests pass
+  falsification: A planted fault passes
