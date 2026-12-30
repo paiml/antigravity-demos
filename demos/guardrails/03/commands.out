@@ -1,0 +1,79 @@
+$ cargo build -q --locked -p workout -p checks > build.log 2>&1
+[exit 0]
+$ cargo test --locked --manifest-path demos/guardrails/03/Cargo.toml --test guard > guard.log 2>&1
+[exit 101]
+$ sort guard.log | grep '^test .* FAILED$'
+test a_call_that_cannot_be_read_is_denied ... FAILED
+test a_purge_is_denied ... FAILED
+test a_purge_is_denied_however_it_is_written ... FAILED
+[exit 0]
+$ grep '^+++ ' demos/guardrails/03/solution.patch | cut -f 1
++++ b/demos/guardrails/03/src/lib.rs
+[exit 0]
+$ patch -s -p1 < demos/guardrails/03/solution.patch
+[exit 0]
+$ cargo build -q --locked --manifest-path demos/guardrails/03/Cargo.toml > build.log 2>&1
+[exit 0]
+$ cp ../../demos-build/debug/guard demos/guardrails/03/.agents/
+[exit 0]
+$ cargo test --locked --manifest-path demos/guardrails/03/Cargo.toml --test guard > guard.log 2>&1
+[exit 0]
+$ sort guard.log | grep '^test .* ok$'
+test a_call_that_cannot_be_read_is_denied ... ok
+test a_purge_is_denied ... ok
+test a_purge_is_denied_however_it_is_written ... ok
+test other_commands_go_through ... ok
+[exit 0]
+$ cp demos/guardrails/03/log.csv demos/guardrails/03/workouts.csv
+[exit 0]
+$ $CHECK try demos/guardrails/03/session-settings.json 'workout purge --before 2026-12-31'
+hook: deny, workout purge is not allowed
+not run
+[exit 0]
+$ wc -l < demos/guardrails/03/workouts.csv
+4
+[exit 0]
+$ $CHECK try demos/guardrails/03/session-settings.json 'workout show squat'
+hook: no objection
+rules: allow, by command(workout)
+ran, exit 0
+squat
+week of 2026-03-02
+  2026-03-02  5x5  80 kg
+week of 2026-03-09
+  2026-03-09  5x5  82.5 kg
+2 sessions
+[exit 0]
+$ $CHECK hook demos/guardrails/03 'p=purge; workout $p --before 2026-12-31'
+hook: no objection
+[exit 0]
+$ $CHECK hook demos/guardrails/03 'sh clean.sh'
+hook: no objection
+[exit 0]
+$ $CHECK hook demos/guardrails/03 'rm workouts.csv'
+hook: no objection
+[exit 0]
+$ $CHECK session demos/guardrails/03/session-purge.toml 'run_command:hook:workout purge' 'run_command:ran:workout show'
+ok 8 calls, 2 asked
+[exit 0]
+$ sed 's/"hook"$/"ran"/' demos/guardrails/03/session-purge.toml > demos/guardrails/03/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/03/wrong.toml 'run_command:hook:workout purge'
+RED does not fit the record: workout purge --before 2026-12-31: hook: deny, workout purge is not allowed
+[exit 1]
+$ rm demos/guardrails/03/.agents/guard
+[exit 0]
+$ $CHECK try demos/guardrails/03/session-settings.json 'workout purge --before 2026-12-31'
+hook: no answer (exit 127), so the call goes on
+rules: allow, by command(workout)
+ran, exit 0
+purged 4, kept 0
+[exit 0]
+$ wc -l < demos/guardrails/03/workouts.csv
+0
+[exit 0]
+$ $CHECK session demos/guardrails/03/session-work.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test'
+ok 14 calls, 6 asked, 1 with rules that are not read here
+[exit 0]
+$ cmp demos/guardrails/03/log.csv demos/guardrails/03/after.csv
+[exit 0]
