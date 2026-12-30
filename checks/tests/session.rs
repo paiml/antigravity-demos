@@ -161,6 +161,26 @@ fn every_wrong_record_is_red() {
             "settings in the command",
         ),
         (
+            "agy --sandbox",
+            "agy --sandbox --",
+            "settings in the command",
+        ),
+        (
+            "agy --sandbox",
+            "agy --sandbox -p",
+            "settings in the command",
+        ),
+        (
+            "\"agy --sandbox",
+            "\"HOME=x agy --sandbox",
+            "wrong or missing: command",
+        ),
+        (
+            "Sandbox Mode   on",
+            "Sandbox\\nMode   on",
+            "not the line of the sandbox",
+        ),
+        (
             "(overridden by --sandbox)",
             "(actually off)",
             "not the line of the sandbox",
@@ -177,7 +197,7 @@ fn every_wrong_record_is_red() {
             "Sandbox Mode   one",
             "not the line of the sandbox",
         ),
-        (" --sandbox", " --sandbox-off", "sandbox wanted: false"),
+        (" --sandbox", " --sandbox-off", "settings in the command"),
         ("trusted = true", "trusted = false", "trust"),
         ("\"works\"", "\"none\"", "hook"),
         ("listed = true", "listed = false", "hook in the list"),
@@ -341,6 +361,10 @@ fn a_hook_is_looked_at_also_when_no_command_ran() {
     let record = RECORD[..end].replace("count = 8", "count = 1");
     let look = |hooks: &str| look_with(hooks, &record, SETTINGS, &["read_file::log"]);
     assert!(look(HOOKS).is_ok());
+    let missing = record.replace("\"works\"", "\"missing\"");
+    assert!(look_with(HOOKS, &missing, SETTINGS, &["read_file::log"]).is_err());
+    let shut = HOOKS.replace("sh -c", "true");
+    assert!(look(&shut).is_err(), "it denies all");
     let gone = HOOKS.replace("if grep", "exit 1; if grep");
     let slip = HOOKS.replace("PreToolUse", "PreToolUsed");
     for hooks in ["", "{broken", &gone, &slip] {

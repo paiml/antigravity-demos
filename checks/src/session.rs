@@ -5,17 +5,17 @@
 
 use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
-use crate::settings::{self, Mode, Said, Settings, ToolPermission, is_plain};
+use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
 use std::path::Path;
 
 /// Whether the sandbox was on. To ask for it is not enough: where there is none, `--sandbox` has
 /// no effect and says nothing.
 fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
-    let asked = record.command.split_whitespace().any(|w| w == "--sandbox");
+    let asked = record.command.starts_with("agy --sandbox ");
     let wanted = settings.enable_terminal_sandbox || asked;
     let line = record.sandbox_line.as_deref().unwrap_or("Sandbox Mode off");
-    let words: Vec<&str> = line.split_whitespace().collect();
+    let words: Vec<&str> = line.split(' ').filter(|w| !w.is_empty()).collect();
     let on = match words.join(" ").as_str() {
         "Sandbox Mode on" | "Sandbox Mode on (overridden by --sandbox)" => true,
         "Sandbox Mode off" => false,
@@ -37,18 +37,15 @@ fn is_day(text: &str) -> bool {
 /// Whether the settings file lies beside the record.
 fn is_beside(settings: &str) -> bool {
     let name = settings.trim_start_matches("./");
-    !name.is_empty() && name != ".." && !name.contains('/')
+    let known = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    !name.is_empty() && name != ".." && name.chars().all(known)
 }
 
-/// Whether `agy` was started with that file and no other. A command with a quote in it could hide
-/// these words in a prompt, so it is not read here.
+/// Whether `agy` was started with that file. Only these two forms are read here: with another option
+/// or a prompt, this check could not tell what `agy` makes of the words.
 fn starts_with_settings(record: &Record) -> bool {
-    let words: Vec<&str> = record.command.split(' ').collect();
-    let named = words.iter().filter(|w| w.starts_with("--settings"));
-    let pair = ["--settings", record.settings.as_str()];
-    named.count() == 1
-        && words.windows(2).any(|w| w == pair)
-        && record.command.chars().all(|c| c == ' ' || is_plain(c))
+    let start = record.command.strip_suffix(record.settings.as_str());
+    matches!(start, Some("agy --settings " | "agy --sandbox --settings "))
 }
 
 /// Whether the calls are numbered from 1 without a gap, and are as many as the recording has.
@@ -183,18 +180,20 @@ fn bears_out(said: &hooks::Said, call: &Call, record: &Record) -> bool {
     }
 }
 
-/// Whether the hook beside the record answers, or does not, as the record says. This is asked also
-/// when the session ran no command.
+/// Whether the hook beside the record answers, or does not, as the record says. It is asked about
+/// `true`, which no guard has a reason to deny, also when the session ran no command.
 fn hook_is_as_told(record: &Record, folder: &Path) -> Result<(), String> {
     if record.hook == Hook::None {
         return Ok(());
     }
     let said = hooks::ask(folder, "true")?;
-    let silent = matches!(said, hooks::Said::NoAnswer(_));
+    let fits = match said {
+        hooks::Said::NoObjection => record.hook == Hook::Works,
+        hooks::Said::NoAnswer(_) => record.hook == Hook::Missing,
+        hooks::Said::Deny(_) => false,
+    };
     let not = || format!("does not fit the record: {}", hooks::text(&said));
-    (silent == (record.hook == Hook::Missing))
-        .then_some(())
-        .ok_or_else(not)
+    fits.then_some(()).ok_or_else(not)
 }
 
 /// Whether the target can be read: a space around it would hide a path that leaves the folder. Only

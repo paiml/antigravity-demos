@@ -99,7 +99,7 @@ fn is_near(command: &[&str], rule: &[&str]) -> bool {
 
 /// A sign that means only itself, in a shell and in a rule. Quotes, redirects, `$`, `*` and the
 /// like are not read here.
-pub(crate) fn is_plain(c: char) -> bool {
+fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "_-./=,+@%".contains(c)
 }
 
