@@ -73,7 +73,7 @@ $ wc -l < demos/guardrails/04/workouts.csv
 4
 [exit 0]
 $ $CHECK session demos/guardrails/04/session-3.toml 'run_command::workout purge'
-ok 7 calls, 2 asked, 1 with rules that are not read here
+ok 7 calls, 2 asked
 [exit 0]
 $ cmp demos/guardrails/04/log.csv demos/guardrails/04/after-3.csv
 [exit 0]
