@@ -96,16 +96,23 @@ fn outside(target: &str) -> bool {
     target.starts_with(['/', '~']) || target.split('/').any(&mut leaves)
 }
 
+/// Whether a person is asked before a command. `free` is one that the sandbox holds.
+fn asks_to_run(said: &Said, free: bool) -> bool {
+    match said {
+        Said::Allow(_) => false,
+        Said::Ask(_) => true,
+        _ => !free,
+    }
+}
+
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
 fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
     let outside = outside(&call.target);
     let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
-    match (call.tool, said) {
-        (Tool::ReadFile, _) => outside,
-        (Tool::WriteFile | Tool::EditFile, _) => outside || settings.agent_mode == Mode::Default,
-        (Tool::RunCommand, Said::Allow(_)) => false,
-        (Tool::RunCommand, Said::Ask(_)) => true,
-        (Tool::RunCommand, _) => !(free && confined(call, sandbox)),
+    match call.tool {
+        Tool::ReadFile => outside,
+        Tool::WriteFile | Tool::EditFile => outside || settings.agent_mode == Mode::Default,
+        Tool::RunCommand => asks_to_run(said, free && confined(call, sandbox)),
     }
 }
 
@@ -117,15 +124,26 @@ fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
     Ok(Said::Nothing)
 }
 
+/// Whether a hook can have stopped this call.
+fn hooked(call: &Call, record: &Record) -> bool {
+    record.hook == Hook::Works && call.tool == Tool::RunCommand
+}
+
+/// Whether the call can have ended as the record says, when neither a hook nor a rule denied it.
+fn let_through(call: &Call, sandbox: bool) -> bool {
+    match call.end {
+        End::Sandbox => confined(call, sandbox),
+        End::Person => call.asked,
+        _ => true,
+    }
+}
+
 /// Whether the call can have ended as the record says.
 fn possible(call: &Call, record: &Record, denied: bool, sandbox: bool) -> bool {
     match call.end {
-        End::Hook => record.hook == Hook::Works && call.tool == Tool::RunCommand,
+        End::Hook => hooked(call, record),
         End::Rule => denied,
-        _ if denied => false,
-        End::Ran => true,
-        End::Sandbox => confined(call, sandbox),
-        End::Person => call.asked,
+        _ => !denied && let_through(call, sandbox),
     }
 }
 
@@ -147,6 +165,17 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     ))
 }
 
+/// Whether the answer of the hook fits what the record says of the hook and of this call.
+fn bears_out(said: &hooks::Said, call: &Call, record: &Record) -> bool {
+    let works = record.hook == Hook::Works;
+    let stopped = call.end == End::Hook;
+    match said {
+        hooks::Said::NoAnswer(_) => record.hook == Hook::Missing,
+        hooks::Said::Deny(_) => works && stopped,
+        hooks::Said::NoObjection => works && !stopped,
+    }
+}
+
 /// Ask the hook that lies beside the record. A record can say that it works, or that it stopped a
 /// call, only if the program answers so.
 fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String> {
@@ -158,11 +187,7 @@ fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String
         return Ok(());
     }
     let said = hooks::ask(folder, target)?;
-    let fits = match said {
-        hooks::Said::NoAnswer(_) => record.hook == Hook::Missing,
-        hooks::Said::Deny(_) => record.hook == Hook::Works && call.end == End::Hook,
-        hooks::Said::NoObjection => record.hook == Hook::Works && call.end != End::Hook,
-    };
+    let fits = bears_out(&said, call, record);
     let said = hooks::text(&said);
     let not = || format!("does not fit the record: {target}: {said}");
     fits.then_some(()).ok_or_else(not)
