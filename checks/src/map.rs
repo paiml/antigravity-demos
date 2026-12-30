@@ -36,6 +36,11 @@ fn functions(source: &str) -> Vec<Function<'_>> {
     found
 }
 
+/// The names of the functions in a file.
+pub(crate) fn names(source: &str) -> Vec<&str> {
+    functions(source).iter().map(|f| f.name).collect()
+}
+
 /// The row that is right for `function`.
 fn row(function: &Function, all: &[Function]) -> String {
     let call = format!(" {}(", function.name);
@@ -54,7 +59,7 @@ fn row(function: &Function, all: &[Function]) -> String {
 }
 
 /// The rows under the table head `head`, without the outer bars and the marks for code.
-fn table(map: &str, head: &str) -> BTreeSet<String> {
+pub(crate) fn table(map: &str, head: &str) -> BTreeSet<String> {
     let rows = map
         .lines()
         .map(str::trim)

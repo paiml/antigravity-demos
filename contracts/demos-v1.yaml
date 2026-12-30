@@ -3,7 +3,7 @@ metadata:
   kind: pattern
   created: '2026-12-30'
   author: Pragmatic AI Labs
-  description: A demo prints what is written down, a map tells the truth, and no file holds a secret
+  description: A demo prints what is written down, a map and a plan name what is there, and no file holds a secret
   references: [Popper (1959) The Logic of Scientific Discovery]
 equations:
   demo_holds:
@@ -16,6 +16,11 @@ equations:
     domain: a map m of a source file f
     codomain: green or red
     invariants: [a missing, wrong or invented function is red]
+  plan_is_about_the_code:
+    formula: 'green(p, d) = steps(p) > 0 and forall s in steps(p), named(s) subset there(d) and tests(s) > 0'
+    domain: a plan p for the old tool in the folder d
+    codomain: green or red
+    invariants: [a step without a test is red, a function or test that does not exist is red]
   tree_is_clean:
     formula: 'green(t) = files(t) > 0 and forall f in files(t), not private(f)'
     domain: all files t that git has
@@ -30,6 +35,10 @@ proof_obligations:
     property: A map is green only when every row is right
     formal: 'forall m f, green(m, f) implies rows(m) = functions(f)'
     applies_to: map_is_true
+  - type: invariant
+    property: A plan is green only when every step names a test that exists
+    formal: 'forall p d, green(p, d) implies forall s in steps(p), tests(s) > 0'
+    applies_to: plan_is_about_the_code
   - type: invariant
     property: A tree is green only when it has files and none of them holds a key, a home folder or a mail address
     formal: 'forall t, green(t) implies files(t) > 0'
@@ -65,10 +74,15 @@ falsification_tests:
     prediction: the settings are this list and no more
     test: cargo test -p checks --test settings one_file_and_three_checks_are_left_out -- --exact
     if_fails: An exemption grows in silence
+  - id: FALSIFY-DEM-007
+    rule: A plan that names what is not there, or a step without a test, is red
+    prediction: each planted fault is named
+    test: cargo test -p checks --test plan every_wrong_plan_is_red -- --exact
+    if_fails: A plan is approved that is not about this code
 qa_gate:
   id: F-DEM-001
-  name: Demos, maps and files are held against the repository
+  name: Demos, maps, plans and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006]
-  pass_criteria: All six falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007]
+  pass_criteria: All seven falsification tests pass
   falsification: A planted fault passes
