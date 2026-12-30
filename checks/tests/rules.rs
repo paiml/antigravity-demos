@@ -30,6 +30,11 @@ fn what_is_not_known_is_red() {
         r#""command('workout' purge)""#,
         r#""read_file(a)""#,
         r#""command(a""#,
+        r#""command(./workout)""#,
+        r#""command(workout -v)""#,
+        r#""command(workout data.csv)""#,
+        r#""command(Workout)""#,
+        r#""command(workout  purge)""#,
     ] {
         assert!(read(&settings(rule, "", "")).is_err(), "{rule}");
     }
@@ -117,6 +122,9 @@ fn a_command_that_is_not_read_here_is_red() {
         "strace workout purge",
         "other workout purge",
         "zsh x",
+        "mksh x",
+        "chrt -o 0 x",
+        "./Workout purge",
         "PATH=/tmp/x ls",
         "X=/a",
         "/bin/sh/ ls",
@@ -131,19 +139,19 @@ fn a_command_that_is_not_read_here_is_red() {
 
 #[test]
 fn another_spelling_of_a_denied_command_is_never_allowed() {
-    for (allow, line) in [
-        (r#""command(./workout)""#, "./workout purge"),
-        (r#""command(/opt/workout)""#, "/opt/workout -v purge"),
-        (
-            r#""command(ls)", "command(./workout)""#,
-            "ls && ./workout purge",
-        ),
+    for line in [
+        "workout data/purge",
+        "workout --do=purge",
+        "workout Purge",
+        "workout purge/",
+        "workout purge/.",
+        "workout show && workout -v purge",
     ] {
-        assert!(said(&settings(allow, "", PURGE), line).is_err(), "{line}");
-        assert!(said(&settings(allow, PURGE, ""), line).is_err(), "{line}");
+        for text in [settings(WORKOUT, "", PURGE), settings(WORKOUT, PURGE, "")] {
+            assert!(said(&text, line).is_err(), "{line}");
+        }
     }
     let good = read(&settings(WORKOUT, "", PURGE)).expect("settings");
     assert!(good.is_near_a_guard("ls ; ./workout purge"));
-    assert!(!good.is_near_a_guard("purge workout"));
     assert!(!good.is_near_a_guard("workout show squat"));
 }

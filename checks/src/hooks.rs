@@ -70,6 +70,10 @@ fn can_start(one: &Handler) -> bool {
 /// The one command in front of `run_command`, and its time in seconds. There may be no second hook,
 /// not for another tool either: it would run in a session and not here.
 fn handler(text: &str) -> Result<Handler, String> {
+    // A name that stands twice would be read as the last one, and nobody is told.
+    if text.contains("\\u") || text.matches("\"PreToolUse\"").count() != 1 {
+        return Err("not one PreToolUse".to_string());
+    }
     let file: BTreeMap<String, Hook> = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let group = only(file.into_values().collect()).and_then(|hook| only(hook.before));
     let one = group
