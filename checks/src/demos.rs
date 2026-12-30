@@ -1,8 +1,8 @@
 //! Every demo is typed again, in a clean copy of the repository, and must print its `commands.out`.
 
-use crate::shell::{collect, run};
+use crate::shell::{Ran, collect, run};
 use crate::steps::{self, Environment, Step};
-use std::env::var_os;
+use std::env::{var_os, vars_os};
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -32,25 +32,24 @@ fn folders(dir: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// Forget where the repository of the caller is.
-const OWN: [&str; 9] = [
-    "env",
-    "-u",
-    "GIT_DIR",
-    "-u",
-    "GIT_WORK_TREE",
-    "-u",
-    "GIT_INDEX_FILE",
-    "-u",
-    "GIT_COMMON_DIR",
-];
+/// Run git in the copy. In a hook git names the repository of the caller, its index and its objects
+/// to every program below it; the copy must see none of these names.
+fn own(dir: &Path, words: &[&str]) -> Result<Ran, String> {
+    let mut command = Command::new("git");
+    command.args(words).current_dir(dir);
+    for (name, _) in vars_os() {
+        if name.to_string_lossy().starts_with("GIT_") {
+            command.env_remove(name);
+        }
+    }
+    collect(command)
+}
 
 /// A copy of all that git has staged or committed. What is only on this disk is not in it. The copy
 /// is a repository of its own, with all of it staged, so a step that calls git does not reach this one.
-/// In a git hook the names in `OWN` lead to this repository; the copy must not see them.
 fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     let to = root.join("target/demos").join(name);
-    let temporary = to.with_extension("tmp");
+    let temporary = to.with_extension("tmp"); // a name has letters, digits and `-`, no point
     for old in [&to, &temporary] {
         if old.exists() {
             fs::remove_dir_all(old).map_err(|e| format!("{}: {e}", old.display()))?;
@@ -58,13 +57,12 @@ fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     }
     fs::create_dir_all(&temporary).map_err(|e| format!("{}: {e}", temporary.display()))?;
     let prefix = format!("--prefix=target/demos/{name}/");
-    let words: [(&Path, &[&str], &[&str]); 3] = [
-        (root, &["git", "checkout-index", "--all", &prefix], &[]),
-        (&to, &OWN, &["git", "init", "-q"]),
-        (&to, &OWN, &["git", "add", "--all", "--force"]),
-    ];
-    for (dir, first, rest) in words {
-        let ran = run(dir, &[first, rest].concat())?;
+    let out = || run(root, &["git", "checkout-index", "--all", &prefix]);
+    let init = || own(&to, &["init", "-q"]);
+    let add = || own(&to, &["add", "--all", "--force"]);
+    let steps: [&dyn Fn() -> Result<Ran, String>; 3] = [&out, &init, &add];
+    for step in steps {
+        let ran = step()?;
         if ran.code != 0 {
             return Err(ran.text);
         }
@@ -94,7 +92,13 @@ fn outside() -> impl Iterator<Item = (&'static str, OsString)> {
 /// folder of this demo, `target/demos/<name>.tmp`.
 fn step(copy: &Path, place: &Environment, step: &Step) -> Result<String, String> {
     let failed = |e: std::io::Error| format!("{}: {e}", copy.display());
-    let temporary = fs::canonicalize(copy.with_extension("tmp")).map_err(failed)?;
+    let place_of = fs::canonicalize(copy)
+        .map_err(failed)?
+        .with_extension("tmp");
+    let temporary = fs::canonicalize(&place_of).map_err(failed)?;
+    if temporary != place_of {
+        return Err(format!("step {}: its temporary folder is a link", step.id));
+    }
     let mut command = Command::new("timeout");
     command
         .arg(step.timeout_s.to_string())
