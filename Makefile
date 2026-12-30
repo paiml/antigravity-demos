@@ -33,7 +33,6 @@ comply:
 	pmat query run --rebuild-index --limit 1
 	pmat comply check
 
-# Each demo prints again what is recorded of it. A part is named here when its last demo stands:
-# until then a demo without its steps is red, and that is right.
+# Each demo prints again what is recorded of it.
 demos:
-	cargo run -q --locked -p checks -- demos refactor
+	cargo run -q --locked -p checks -- demos
