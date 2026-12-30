@@ -1,0 +1,41 @@
+metadata:
+  version: 1.0.0
+  kind: pattern
+  created: '2026-12-30'
+  author: Pragmatic AI Labs
+  description: The checks of this repository go red when they should
+  references: [Popper (1959) The Logic of Scientific Discovery]
+equations:
+  contract_holds:
+    formula: 'green(c) = valid(c) and tests(c) > 0 and forall t in tests(c), passed(t) = 1'
+    domain: each contract file c in contracts/
+    codomain: green or red
+    invariants: [a test that does not exist is red, a contract without a test is red]
+proof_obligations:
+  - type: invariant
+    property: A contract is green only when each test it names ran and passed
+    formal: 'forall c, green(c) implies forall t in tests(c), passed(t) = 1'
+    applies_to: contract_holds
+falsification_tests:
+  - id: FALSIFY-CHK-001
+    rule: A test that does not exist is red
+    prediction: cargo says 0 passed and is green, and the check is red
+    test: cargo test -p checks --test contracts a_test_that_does_not_exist_is_red -- --exact
+    if_fails: A contract can name a test that nobody wrote
+  - id: FALSIFY-CHK-002
+    rule: An invalid contract, a red test, no test, a loose test and no contract at all are red
+    prediction: each planted fault gives an error that names it
+    test: cargo test -p checks --test contracts every_other_fault_is_red -- --exact
+    if_fails: The gate stays green while a contract proves nothing
+  - id: FALSIFY-CHK-003
+    rule: A list of tests in any other form than the one we read is red
+    prediction: a quote, a block, a blank line or a remark in the list gives an error
+    test: cargo test -p checks --test falsifiers every_other_form_is_red -- --exact
+    if_fails: An entry is lost and nobody sees it
+qa_gate:
+  id: F-CHK-001
+  name: The checks go red when they should
+  description: Each planted fault is refused
+  checks: [FALSIFY-CHK-001, FALSIFY-CHK-002, FALSIFY-CHK-003]
+  pass_criteria: All three falsification tests pass
+  falsification: A planted fault passes
