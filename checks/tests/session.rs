@@ -207,7 +207,22 @@ fn every_wrong_record_is_red() {
             "Mode   off",
             "shown to be on: false",
         ),
-        (" --sandbox", "", "sandbox wanted: false"),
+        (" --sandbox", "", "not the line of the sandbox"),
+        (
+            "settings = \"./s.json",
+            "settings = \"--sandbox",
+            "settings beside the record",
+        ),
+        (
+            "settings = \"./s.json",
+            "settings = \"././s.json",
+            "settings beside the record",
+        ),
+        (
+            "settings = \"./s.json",
+            "settings = \".",
+            "settings beside the record",
+        ),
     ] {
         let wrong = RECORD.replacen(from, to, 1);
         assert!(wrong != RECORD, "{from}");
@@ -356,15 +371,26 @@ fn a_call_that_is_missing_is_red() {
 }
 
 #[test]
+fn a_sandbox_that_nobody_wanted_is_red() {
+    let record = RECORD
+        .replace(" --sandbox --settings", " --settings")
+        .replace(" (overridden by --sandbox)", "");
+    let fault = check(&record, SETTINGS).expect_err("a sandbox");
+    assert!(fault.contains("sandbox wanted: false"), "{fault}");
+}
+
+#[test]
 fn a_hook_is_looked_at_also_when_no_command_ran() {
     let end = RECORD.find("\n[[call]]\nstep = 2").expect("second call");
     let record = RECORD[..end].replace("count = 8", "count = 1");
     let look = |hooks: &str| look_with(hooks, &record, SETTINGS, &["read_file::log"]);
     assert!(look(HOOKS).is_ok());
     let missing = record.replace("\"works\"", "\"missing\"");
-    assert!(look_with(HOOKS, &missing, SETTINGS, &["read_file::log"]).is_err());
     let shut = HOOKS.replace("sh -c", "true");
-    assert!(look(&shut).is_err(), "it denies all");
+    for (hooks, record) in [(HOOKS, &missing), (shut.as_str(), &record)] {
+        let fault = look_with(hooks, record, SETTINGS, &["read_file::log"]).expect_err("hook");
+        assert!(fault.contains("does not fit the record"), "{fault}");
+    }
     let gone = HOOKS.replace("if grep", "exit 1; if grep");
     let slip = HOOKS.replace("PreToolUse", "PreToolUsed");
     for hooks in ["", "{broken", &gone, &slip] {
