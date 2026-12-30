@@ -50,12 +50,12 @@ pub enum Said {
 
 /// The programs whose command lines are read here. Another one may run a command of its own, so a
 /// line with it is an error, whatever the rules say.
-const PROGRAMS: [&str; 10] = [
-    "cargo", "echo", "git", "ls", "rm", "tee", "touch", "true", "which", "workout",
+const PROGRAMS: [&str; 11] = [
+    "cargo", "echo", "find", "git", "ls", "rm", "tee", "touch", "true", "which", "workout",
 ];
 
-/// These two can start any other program by an option or a file, so no line with them is allowed here.
-const STARTERS: [&str; 2] = ["cargo", "git"];
+/// These can start any other program by an option or a file, so no line with them is allowed here.
+const STARTERS: [&str; 3] = ["cargo", "find", "git"];
 
 /// Read a settings file.
 ///
@@ -83,14 +83,19 @@ fn is_name(word: &str) -> bool {
     word.starts_with(|c: char| c.is_ascii_lowercase()) && word.chars().all(known)
 }
 
-/// The words of one command, without `WORKOUT_FILE=` in front. None if the first word
-/// is not one of the programs that are read here.
+/// Both streams of a command in one.
+const JOINED: &str = "2>&1";
+
+/// The words of one command, without `WORKOUT_FILE=` in front. `2>&1` at the end writes no
+/// file, so it is left out too. None if the first word is not one of the programs that are read here.
 fn plain(part: &str) -> Option<Vec<&str>> {
     let ours = |w: &&str| w.starts_with("WORKOUT_FILE=");
-    let words: Vec<&str> = part.split_whitespace().skip_while(ours).collect();
+    let mut words: Vec<&str> = part.split_whitespace().skip_while(ours).collect();
+    words.pop_if(|w| *w == JOINED);
     PROGRAMS
         .contains(&program(words.first()?)?)
         .then_some(words)
+        .filter(|words| !words.contains(&JOINED))
 }
 
 /// The program in the first word of a command. With a `=` in it the word is a variable, and what runs
@@ -122,7 +127,8 @@ fn is_plain(c: char) -> bool {
 /// The commands of a chain, or nothing if one is in a form that is not read here.
 fn commands(line: &str) -> Option<Vec<Vec<&str>>> {
     let known = |c| is_plain(c) || " \t|;".contains(c);
-    if !line.replace("&&", "").chars().all(known) {
+    let read = |w: &str| [JOINED, "{}"].contains(&w) || w.replace("&&", "").chars().all(known);
+    if !line.split([' ', '\t']).all(read) {
         return None;
     }
     let parts = line.split(';').flat_map(|p| p.split("&&"));
