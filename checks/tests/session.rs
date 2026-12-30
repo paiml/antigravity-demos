@@ -30,13 +30,13 @@ end = "ran"
 
 [[call]]
 tool = "run_command"
-target = "echo a > ../x"
+target = "touch ../a"
 asked = false
 end = "sandbox"
 
 [[call]]
 tool = "run_command"
-target = "echo b > ../x"
+target = "touch ../b"
 bypass = true
 asked = true
 end = "person"
@@ -142,15 +142,15 @@ fn every_wrong_call_is_red() {
         ("log.csv", "ran", "rule", "cannot end with Rule"),
         ("log.csv", "log.csv", "../log.csv", "by the documents: true"),
         ("notes.md", "true", "false", "by the documents: true"),
-        ("echo a > ../x", "false", "true", "by the documents: false"),
+        ("touch ../a", "false", "true", "by the documents: false"),
         (
-            "echo a > ../x",
+            "touch ../a",
             "asked",
             "bypass = true\nasked",
             "cannot end with Sandbox",
         ),
         (
-            "echo b > ../x",
+            "touch ../b",
             "true\nasked = true",
             "true\nasked = false",
             "cannot end with Person",
