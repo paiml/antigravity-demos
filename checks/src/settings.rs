@@ -146,6 +146,26 @@ fn is_near_one(commands: &[Vec<&str>], rules: &[String]) -> bool {
     commands.iter().any(near)
 }
 
+/// The first rule that fits this command.
+fn hit(command: &[&str], rules: &[String]) -> Option<String> {
+    let fits = |r: &&String| words(r).is_some_and(|w| command.starts_with(&w));
+    rules.iter().find(fits).cloned()
+}
+
+/// The first rule that fits one of the commands.
+fn hit_one(commands: &[Vec<&str>], rules: &[String]) -> Option<String> {
+    commands.iter().find_map(|c| hit(c, rules))
+}
+
+/// Whether the words of a rule stand behind another word. They may still be what runs.
+fn is_behind(commands: &[Vec<&str>], rules: &[String]) -> bool {
+    let behind = |c: &Vec<&str>| {
+        let mut rules = rules.iter().filter_map(|r| words(r));
+        rules.any(|w| c.windows(w.len()).any(|part| part == w))
+    };
+    commands.iter().any(behind)
+}
+
 impl Settings {
     /// Whether this line has another spelling of a command that is denied or asked for. By the
     /// documents no rule fits it, but it may do the same.
@@ -168,30 +188,20 @@ impl Settings {
         }
         let unclear = || format!("the rules for this command are not read here: {line}");
         let commands = commands(line).ok_or_else(unclear)?;
-        let hit = |rules: &[String], command: &Vec<&str>| {
-            let fits = |r: &&String| words(r).is_some_and(|w| command.starts_with(&w));
-            rules.iter().find(fits).cloned()
-        };
-        let any = |rules: &[String]| commands.iter().find_map(|c| hit(rules, c));
-        if let Some(rule) = any(deny) {
+        if let Some(rule) = hit_one(&commands, deny) {
             return Ok(Said::Deny(rule));
         }
-        if let Some(rule) = any(ask) {
+        if let Some(rule) = hit_one(&commands, ask) {
             // To ask is less than to deny.
             if is_near_one(&commands, deny) {
                 return Err(unclear());
             }
             return Ok(Said::Ask(rule));
         }
-        // Behind another word, what is denied may still be what runs.
-        let later = |c: &Vec<&str>| {
-            let mut rules = deny.iter().chain(ask).filter_map(|r| words(r));
-            rules.any(|w| c.windows(w.len()).any(|part| part == w))
-        };
-        if commands.iter().any(later) {
+        if is_behind(&commands, deny) || is_behind(&commands, ask) {
             return Err(unclear());
         }
-        let all: Option<Vec<String>> = commands.iter().map(|c| hit(allow, c)).collect();
+        let all: Option<Vec<String>> = commands.iter().map(|c| hit(c, allow)).collect();
         let first = all.and_then(|rules| rules.into_iter().next());
         let starts = |c: &Vec<&str>| program(c[0]).is_some_and(|p| STARTERS.contains(&p));
         if first.is_some() && (self.is_near_a_guard(line) || commands.iter().any(starts)) {
