@@ -5,7 +5,7 @@ gate: lint coverage contracts supply-chain
 
 lint:
 	cargo fmt --all --check
-	cargo clippy --workspace --all-targets --locked
+	cargo clippy --workspace --all-targets --locked -- -D warnings
 
 # Every line of every crate runs in a test.
 coverage:
