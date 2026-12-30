@@ -3,4 +3,4 @@ include demos/refactor/04/start.mk
 
 .PHONY: start-05
 start-05: start-04
-	git -C $(TO) apply $(abspath demos/refactor/04/split.patch)
+	git -C "$(TO)" apply $(abspath demos/refactor/04/split.patch)

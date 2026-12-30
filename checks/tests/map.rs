@@ -64,7 +64,30 @@ fn every_wrong_map_is_red() {
             "| 10 |",
             "not in that line: 10",
         ),
+        (
+            "| 10 | `fs::write` | the result is not read |",
+            "| 10 | `fs::write` |",
+            "not in that line: 10",
+        ),
+        ("| always true |", "| |", "not in that line: 4"),
+        ("ready || !ready`", "ready | !ready`", "not in that line: 4"),
         ("| line |", "| row |", "no function or no risk"),
+        (
+            "risk |\n|---|---|---|\n",
+            "risk |\n",
+            "no line of dashes below: | line",
+        ),
+        ("| 10 |", "\n| 10 |", "no line of dashes below: | 10"),
+        (
+            "# Map\n",
+            "| line | code | risk |\n|---|---|---|\n",
+            "two tables",
+        ),
+        (
+            "| 10 |",
+            "| 4 | `if ready || !ready` | always true |\n| 10 |",
+            "twice: | 4",
+        ),
     ] {
         let map = MAP.replace(from, to);
         assert!(map != MAP, "{from}");
@@ -72,4 +95,50 @@ fn every_wrong_map_is_red() {
         assert!(fault.contains(says), "{to}: {fault}");
     }
     assert!(checks::run(Path::new("nowhere"), &["map", "a", "b"]).is_err());
+}
+
+#[test]
+fn a_call_and_a_write_are_seen_in_every_form() {
+    for (from, to, says) in [
+        ("        save();", "        (save());", None),
+        (
+            "        save();",
+            "        unsave();",
+            Some("save | 9-11 | - | yes"),
+        ),
+        (
+            "fs::write(\"log\", \"\")",
+            "File::create(\"fs::write\")",
+            None,
+        ),
+        (
+            "fs::write(\"log\", \"\")",
+            "read(\"fs::write\")",
+            Some("save | 9-11 | main | no"),
+        ),
+    ] {
+        let seen = check("forms", MAP, &SOURCE.replace(from, to));
+        match says {
+            None => assert!(seen.is_ok(), "{to}: {seen:?}"),
+            Some(row) => assert_eq!(seen, Err(format!("not in the map: {row}"))),
+        }
+    }
+}
+
+#[test]
+fn a_function_in_another_form_is_red() {
+    for (from, to) in [
+        ("fn save()", "pub fn save()"),
+        ("fn save()", "fn save<T>()"),
+        (
+            "fn save() {\n    fs::write(\"log\", \"\");\n}",
+            "fn save() {}",
+        ),
+        ("        save();", "        fn save() {}"),
+    ] {
+        let source = SOURCE.replace(from, to);
+        assert!(source != SOURCE, "{from}");
+        let fault = check("other", MAP, &source).expect_err(to);
+        assert!(fault.contains("not read here"), "{to}: {fault}");
+    }
 }

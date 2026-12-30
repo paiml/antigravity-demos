@@ -35,6 +35,11 @@ fn every_other_form_is_red() {
         ("refactor-01", "refactor-02", "not version 1"),
         ("\"ls\"", "\" \"", "step a: not one"),
         ("\"ls\"", "\"ls\\nrm x\"", "step a: not one"),
+        ("= 9", "= 0", "step a: no time limit"),
+        ("\".\"", "\"/tmp\"", "workdir is not inside"),
+        ("\".\"", "\"a/../..\"", "workdir is not inside"),
+        ("\"none\"", "\"some\"", "unknown variant"),
+        ("\"none\"", "\"full\"", "without a reason"),
         ("[[step]]", "[other]", "unknown field"),
     ] {
         let text = GOOD.replace(from, to);
