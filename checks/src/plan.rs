@@ -65,10 +65,10 @@ pub fn check(root: &Path, plan: &str, folder: &str) -> Result<String, String> {
     let pins = read(&Path::new(folder).join("legacy/tests/pins.rs"))?;
     let known = Known {
         folder: &root.join(folder),
-        functions: names(&source),
+        functions: names(&source)?,
         tests: tests(&pins),
     };
-    let steps = table(&plan, HEAD);
+    let steps = table(&plan, HEAD)?;
     if steps.is_empty() {
         return Err("no step".to_string());
     }
