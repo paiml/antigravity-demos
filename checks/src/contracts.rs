@@ -12,15 +12,14 @@ fn files(root: &Path) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     for entry in fs::read_dir(&dir).map_err(failed)? {
         let entry = entry.map_err(failed)?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
+        let name = entry.file_name().to_string_lossy().into_owned();
         if name == ".pv" && entry.file_type().map_err(failed)?.is_dir() {
             continue; // the cache of pv
         }
         if !name.strip_suffix("-v1.yaml").is_some_and(is_word) {
             return Err(format!("{name}: not a contract, <name>-v1.yaml"));
         }
-        files.push(name.into_owned());
+        files.push(name);
     }
     files.sort();
     Ok(files)
