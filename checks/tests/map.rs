@@ -205,4 +205,6 @@ fn an_end_inside_a_text_is_red() {
     }
     let fault = check("end", MAP, &format!("{SOURCE}}}\n")).expect_err("an end");
     assert!(fault.contains("an end without a beginning"), "{fault}");
+    let more = format!("{SOURCE}\nstruct Row {{\n    kg: f64,\n}}\n");
+    assert!(check("struct", MAP, &more).is_ok());
 }
