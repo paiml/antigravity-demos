@@ -97,6 +97,16 @@ fn every_wrong_map_is_red() {
             "without a bar at the left",
         ),
         (
+            "# Map\n",
+            "line | code | risk\n--- | --- | ---\n",
+            "without a bar at the left",
+        ),
+        (
+            "# Map\n",
+            "line | code | risk\n---:|---:|---:\n",
+            "without a bar at the left",
+        ),
+        (
             "risk |\n|---|---|---|",
             "risk |\n|---|",
             "no line of dashes below: | line",
@@ -161,6 +171,8 @@ fn a_function_in_another_form_is_red() {
         ("fn save()", "pub fn save()"),
         ("fn save()", "fn save<T>()"),
         ("fn save()", "fn\tsave()"),
+        ("fn save()", "fn\nsave()"),
+        ("fn save()", "fn ()"),
         (
             "fn save() {\n    fs::write(\"log\", \"\");\n}",
             "fn save() {}",
@@ -176,8 +188,22 @@ fn a_function_in_another_form_is_red() {
 
 #[test]
 fn an_end_inside_a_text_is_red() {
-    let source = SOURCE.replace("        save();", "        r\"\n}\n\";\n        save();");
-    let fault = check("text", MAP, &source).expect_err("a text");
+    let texts = [
+        "r\"\n}\n{\n\";",
+        "r#\"\n}\n{\n\"#;",
+        "br#\"\"\n}\n{\n\"\"#;",
+        "\"\n}\n{\n\";",
+        "/*\n}\n{\n*/",
+    ];
+    for text in texts {
+        let source = SOURCE.replace(
+            "        save();",
+            &format!("        {text}\n        save();"),
+        );
+        let fault = check("text", MAP, &source).expect_err(text);
+        assert!(fault.contains("a text or a comment"), "{text}: {fault}");
+    }
+    let fault = check("end", MAP, &format!("{SOURCE}}}\n")).expect_err("an end");
     assert!(fault.contains("an end without a beginning"), "{fault}");
     let more = format!("{SOURCE}\nstruct Row {{\n    kg: f64,\n}}\n");
     assert!(check("struct", MAP, &more).is_ok());

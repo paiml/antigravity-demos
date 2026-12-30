@@ -9,7 +9,7 @@ network = "none"
 workdir = "."
 cols = 100
 rows = 30
-env = { LANG = "C" }
+env = { LC_ALL = "C" }
 [[step]]
 id = "a"
 kind = "run"
@@ -22,7 +22,7 @@ timeout_s = 9
 fn a_file_in_the_known_form_is_read() {
     let demo = read(GOOD, "refactor-01").expect("reads");
     assert_eq!((demo.steps[0].line.as_str(), demo.steps[0].exit), ("ls", 0));
-    assert_eq!(demo.environment.env["LANG"], "C");
+    assert_eq!(demo.environment.env["LC_ALL"], "C");
 }
 
 #[test]
@@ -38,8 +38,10 @@ fn every_other_form_is_red() {
         ("= 9", "= 0", "step a: no time limit"),
         ("\".\"", "\"/tmp\"", "workdir is not inside"),
         ("\".\"", "\"a/../..\"", "workdir is not inside"),
-        ("LANG", "PATH", "not free"),
-        ("LANG", "GIT_DIR", "not free"),
+        ("LC_ALL", "PATH", "not free"),
+        ("LC_ALL", "GIT_DIR", "not free"),
+        ("LC_ALL", "SHELLOPTS", "not free"),
+        ("LC_ALL", "RUSTC_WRAPPER", "not free"),
         ("\"none\"", "\"some\"", "unknown variant"),
         ("\"none\"", "\"full\"", "without a reason"),
         ("[[step]]", "[other]", "unknown field"),
