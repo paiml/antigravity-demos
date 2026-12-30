@@ -19,8 +19,10 @@ fn repo(name: &str, file: &str, yaml: &str) -> PathBuf {
 fn answers(pv: i32, cargo: i32, text: &str) -> impl Fn(&Path, &[&str]) -> Result<Ran, String> {
     move |_, words| {
         let code = if words[0] == "pv" { pv } else { cargo };
-        let text = text.to_string();
-        Ok(Ran { code, text })
+        Ok(Ran {
+            code,
+            text: text.to_string(),
+        })
     }
 }
 
@@ -52,13 +54,7 @@ fn every_other_fault_is_red() {
     red("a-v1.yaml", GOOD, 1, 0, "not valid");
     red("a-v1.yaml", GOOD, 0, 101, "cargo test");
     red("a-v1.yaml", "equations:\n", 0, 0, "not one list");
-    for file in [
-        "a.yaml",
-        "a-v2.yaml",
-        "a b-v1.yaml",
-        "a;true #-v1.yaml",
-        ".pv",
-    ] {
+    for file in ["a.yaml", "a-v2.yaml", "a b-v1.yaml", "a;-v1.yaml", ".pv"] {
         red(file, GOOD, 0, 0, "not a contract");
     }
     let root = repo("folder", "a-v1.yaml", GOOD);
@@ -68,4 +64,6 @@ fn every_other_fault_is_red() {
     assert!(check(&root.join("nowhere"), &run).is_err());
     fs::create_dir(root.join("contracts/a-v1.yaml")).expect("folder");
     assert!(check(&root, &run).is_err_and(|e| e.starts_with("a-v1.yaml: ")));
+    std::os::unix::fs::symlink(&root, root.join("contracts/.pv")).expect("link");
+    assert!(check(&root, &run).is_err_and(|e| e.starts_with(".pv: ")));
 }
