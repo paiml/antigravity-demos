@@ -77,7 +77,6 @@ fn deny_goes_before_ask_and_ask_before_allow() {
             "WORKOUT_FILE=a.csv workout purge",
             &deny,
         ),
-        (settings(WORKOUT, "", PURGE), "workout purged", &allow),
         (
             settings(WORKOUT, "", PURGE),
             "./workout purge",
@@ -127,6 +126,10 @@ fn a_command_that_is_not_read_here_is_red() {
         "./Workout purge",
         "PATH=/tmp/x ls",
         "X=/a",
+        "X=/ls",
+        "PATH=/tmp/ls sh",
+        "PATH=/tmp/ls workout purge",
+        "-/ls x",
         "/bin/sh/ ls",
         "workout -v purge",
         "workout -- purge",
@@ -145,6 +148,12 @@ fn another_spelling_of_a_denied_command_is_never_allowed() {
         "workout Purge",
         "workout purge/",
         "workout purge/.",
+        "workout --purge",
+        "workout -purge",
+        "workout purge-all",
+        "workout .purge_all",
+        "workout -vpurge",
+        "workout purged",
         "workout show && workout -v purge",
     ] {
         for text in [settings(WORKOUT, "", PURGE), settings(WORKOUT, PURGE, "")] {
@@ -154,4 +163,28 @@ fn another_spelling_of_a_denied_command_is_never_allowed() {
     let good = read(&settings(WORKOUT, "", PURGE)).expect("settings");
     assert!(good.is_near_a_guard("ls ; ./workout purge"));
     assert!(!good.is_near_a_guard("workout show squat"));
+}
+
+#[test]
+fn a_question_does_not_stand_in_for_a_denial() {
+    let both = settings("", WORKOUT, PURGE);
+    assert!(said(&both, "workout -v purge").is_err());
+    assert!(said(&both, "workout show && ./workout purge").is_err());
+    assert_eq!(
+        said(&both, "workout show"),
+        Ok(Said::Ask("command(workout)".to_string()))
+    );
+}
+
+#[test]
+fn a_program_that_starts_others_is_never_allowed() {
+    for name in ["git", "cargo"] {
+        let text = settings(&format!(r#""command({name})""#), "", "");
+        for rest in ["status", "-c x=/tmp/x log", "--config x=/tmp/x test"] {
+            assert!(
+                said(&text, &format!("{name} {rest}")).is_err(),
+                "{name} {rest}"
+            );
+        }
+    }
 }

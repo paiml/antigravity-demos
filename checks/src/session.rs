@@ -17,7 +17,8 @@ fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
     let line = record.sandbox_line.as_deref().unwrap_or("Sandbox Mode off");
     let words: Vec<&str> = line.split(' ').filter(|w| !w.is_empty()).collect();
     let on = match words.join(" ").as_str() {
-        "Sandbox Mode on" | "Sandbox Mode on (overridden by --sandbox)" => true,
+        "Sandbox Mode on" => true,
+        "Sandbox Mode on (overridden by --sandbox)" if asked => true,
         "Sandbox Mode off" => false,
         _ => return Err(format!("not the line of the sandbox: {line}")),
     };
@@ -34,11 +35,11 @@ fn is_day(text: &str) -> bool {
         && day.is_ok_and(|d| d.date.is_some() && d.time.is_none() && d.offset.is_none())
 }
 
-/// Whether the settings file lies beside the record.
+/// Whether the settings file lies beside the record. A name that begins with `-` would be an option.
 fn is_beside(settings: &str) -> bool {
-    let name = settings.trim_start_matches("./");
+    let name = settings.strip_prefix("./").unwrap_or(settings);
     let known = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
-    !name.is_empty() && name != ".." && name.chars().all(known)
+    name.starts_with(|c: char| c.is_ascii_alphanumeric()) && name.chars().all(known)
 }
 
 /// Whether `agy` was started with that file. Only these two forms are read here: with another option
