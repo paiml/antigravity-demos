@@ -129,3 +129,14 @@ impl Settings {
         Ok(first.map_or(Said::Nothing, Said::Allow))
     }
 }
+
+/// What to print about the rules.
+#[must_use]
+pub fn text(said: &Said) -> String {
+    match said {
+        Said::Deny(rule) => format!("rules: deny, by {rule}"),
+        Said::Ask(rule) => format!("rules: ask, by {rule}"),
+        Said::Allow(rule) => format!("rules: allow, by {rule}"),
+        Said::Nothing => "rules: none for this".to_string(),
+    }
+}

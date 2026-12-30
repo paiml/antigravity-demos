@@ -1,5 +1,6 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod attempt;
 pub mod contracts;
 pub mod demos;
 pub mod falsifiers;
@@ -14,7 +15,7 @@ pub mod steps;
 use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
-    | hook <folder> <command>";
+    | hook <folder> <command> | try <settings> <command>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -33,6 +34,7 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
         ["hook", folder, line] => {
             hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
         }
+        ["try", settings, line] => attempt::check(root, settings, line),
         _ => Err(USAGE.to_string()),
     }
 }
