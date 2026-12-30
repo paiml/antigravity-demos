@@ -1,0 +1,1542 @@
+diff --git a/core/src/best.rs b/core/src/best.rs
+new file mode 100644
+index 0000000..fbcd6d1
+--- /dev/null
++++ b/core/src/best.rs
+@@ -0,0 +1,58 @@
++//! Best-session selection per exercise (A–Z order, `kg` comparison, earliest-date tie-break).
++
++use crate::session::sort_by_date;
++use crate::week::monday;
++use crate::{Session, TaggedSession};
++
++/// Selects the best session for each exercise in A–Z order, comparing weights in kilograms
++/// and breaking ties by earliest date.
++///
++/// Preserves legacy behavior for negative-only exercises (`top` starts at `0.0` and `at`
++/// starts at `0`, borrowing the earliest session's values under that exercise's name).
++pub fn best(sessions: &[Session]) -> Vec<Session> {
++    if sessions.is_empty() {
++        return Vec::new();
++    }
++    let mut sorted = sessions.to_vec();
++    sort_by_date(&mut sorted);
++
++    let mut exercises: Vec<String> = Vec::new();
++    for s in &sorted {
++        if !exercises.contains(&s.exercise) {
++            exercises.push(s.exercise.clone());
++        }
++    }
++    exercises.sort();
++
++    let mut result = Vec::with_capacity(exercises.len());
++    for exercise in exercises {
++        let mut top = 0.0;
++        let mut at = 0;
++        for (idx, s) in sorted.iter().enumerate() {
++            if s.exercise == exercise {
++                let kg = s.weight.in_kg();
++                if kg > top {
++                    top = kg;
++                    at = idx;
++                }
++            }
++        }
++        if let Some(base) = sorted.get(at) {
++            let mut picked = base.clone();
++            picked.exercise = exercise;
++            result.push(picked);
++        }
++    }
++    result
++}
++
++/// Same as [`best`], with each winning session tagged with its week Monday.
++pub fn best_with_weeks(sessions: &[Session]) -> Vec<TaggedSession> {
++    best(sessions)
++        .into_iter()
++        .map(|session| {
++            let week = monday(&session.date);
++            TaggedSession { session, week }
++        })
++        .collect()
++}
+diff --git a/core/src/date.rs b/core/src/date.rs
+new file mode 100644
+index 0000000..54eafc3
+--- /dev/null
++++ b/core/src/date.rs
+@@ -0,0 +1,53 @@
++//! Date parsing and calendar validation (`YYYY-MM-DD`, 1970..=2099).
++
++/// Returns true if `year` is a Gregorian leap year.
++pub(crate) fn is_leap_year(year: i32) -> bool {
++    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
++}
++
++/// Number of days in `month` (`1..=12`) of `year`.
++pub(crate) fn days_in_month(year: i32, month: u32) -> u32 {
++    match month {
++        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
++        4 | 6 | 9 | 11 => 30,
++        2 => {
++            if is_leap_year(year) {
++                29
++            } else {
++                28
++            }
++        }
++        _ => 0,
++    }
++}
++
++/// Parses a `YYYY-MM-DD` date accepted by the log (years 1970..=2099).
++pub(crate) fn parse_ymd(text: &str) -> Option<(i32, u32, u32)> {
++    let bytes = text.as_bytes();
++    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
++        return None;
++    }
++    if !bytes[0..4].iter().all(u8::is_ascii_digit)
++        || !bytes[5..7].iter().all(u8::is_ascii_digit)
++        || !bytes[8..10].iter().all(u8::is_ascii_digit)
++    {
++        return None;
++    }
++
++    let year = text[0..4].parse::<i32>().ok()?;
++    let month = text[5..7].parse::<u32>().ok()?;
++    let day = text[8..10].parse::<u32>().ok()?;
++
++    if !(1970..=2099).contains(&year) || !(1..=12).contains(&month) {
++        return None;
++    }
++    if day < 1 || day > days_in_month(year, month) {
++        return None;
++    }
++    Some((year, month, day))
++}
++
++/// Whether `text` is a valid `YYYY-MM-DD` date accepted by the log.
++pub fn is_date(text: &str) -> bool {
++    parse_ymd(text).is_some()
++}
+diff --git a/core/src/import.rs b/core/src/import.rs
+new file mode 100644
+index 0000000..f1a6e62
+--- /dev/null
++++ b/core/src/import.rs
+@@ -0,0 +1,94 @@
++//! CSV import row parsing, header/blank skipping, and per-line validation rules.
++
++use crate::Session;
++use crate::date::is_date;
++use crate::session::{is_valid_exercise, parse_sets_reps};
++use crate::weight::parse_import_weight;
++
++/// Why a row in an import CSV was skipped.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub enum ImportErrorKind {
++    NeedsFourFields(String),
++    BadDate(String),
++    BadExercise(String),
++    BadSets(String),
++    BadWeight(String),
++}
++
++/// A per-line validation error from [`parse_import_csv`].
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct ImportError {
++    pub line: usize,
++    pub kind: ImportErrorKind,
++}
++
++/// Result of parsing an import CSV payload into valid sessions and per-line errors.
++#[derive(Clone, Debug, PartialEq)]
++pub struct ImportResult {
++    pub sessions: Vec<Session>,
++    pub errors: Vec<ImportError>,
++}
++
++/// Parses a comma-separated import payload, skipping blank lines and the exact
++/// `"date,exercise,sets,weight"` header line, and validating each row.
++pub fn parse_import_csv(input: &str) -> ImportResult {
++    let mut sessions = Vec::new();
++    let mut errors = Vec::new();
++
++    for (idx, line) in input.lines().enumerate() {
++        let line_no = idx + 1;
++        if line.is_empty() || line == "date,exercise,sets,weight" {
++            continue;
++        }
++        let fields: Vec<&str> = line.split(',').collect();
++        if fields.len() != 4 {
++            errors.push(ImportError {
++                line: line_no,
++                kind: ImportErrorKind::NeedsFourFields(line.to_string()),
++            });
++            continue;
++        }
++        let date = fields[0];
++        let exercise = fields[1];
++        let sets_text = fields[2];
++        let weight_text = fields[3];
++
++        if !is_date(date) {
++            errors.push(ImportError {
++                line: line_no,
++                kind: ImportErrorKind::BadDate(date.to_string()),
++            });
++            continue;
++        }
++        if !is_valid_exercise(exercise) {
++            errors.push(ImportError {
++                line: line_no,
++                kind: ImportErrorKind::BadExercise(exercise.to_string()),
++            });
++            continue;
++        }
++        let Some((sets, reps)) = parse_sets_reps(sets_text) else {
++            errors.push(ImportError {
++                line: line_no,
++                kind: ImportErrorKind::BadSets(sets_text.to_string()),
++            });
++            continue;
++        };
++        let Some(weight) = parse_import_weight(weight_text) else {
++            errors.push(ImportError {
++                line: line_no,
++                kind: ImportErrorKind::BadWeight(weight_text.to_string()),
++            });
++            continue;
++        };
++        sessions.push(Session {
++            date: date.to_string(),
++            exercise: exercise.to_string(),
++            sets,
++            reps,
++            weight,
++        });
++    }
++
++    ImportResult { sessions, errors }
++}
+diff --git a/core/src/lib.rs b/core/src/lib.rs
+index bece34e..99146c7 100644
+--- a/core/src/lib.rs
++++ b/core/src/lib.rs
+@@ -1,5 +1,22 @@
+ //! The rules of the training log. Nothing here prints, opens a file or asks for today's date.
+ 
++mod best;
++mod date;
++mod import;
++mod session;
++mod week;
++mod weight;
++
++pub use best::best_with_weeks;
++pub use import::{ImportError, ImportErrorKind, ImportResult, parse_import_csv};
++
++pub use session::{
++    PurgeResult, TaggedSession, format_log, format_log_line, is_valid_exercise, parse_log,
++    parse_log_line, parse_sets_reps, purge_before, show_sessions, sort_by_date,
++};
++pub use week::week_span;
++pub use weight::{LB_TO_KG, parse_file_weight, parse_import_weight, parse_weight};
++
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub enum Unit {
+     Kg,
+@@ -34,20 +51,20 @@ pub struct Week {
+ 
+ /// Whether `text` is a day that the log accepts.
+ pub fn is_date(text: &str) -> bool {
+-    todo!()
++    date::is_date(text)
+ }
+ 
+ /// The Monday of the week that `date` is in.
+ pub fn monday(date: &str) -> String {
+-    todo!()
++    week::monday(date)
+ }
+ 
+ /// The week that `date` is in.
+ pub fn week(sessions: &[Session], date: &str) -> Week {
+-    todo!()
++    week::week(sessions, date)
+ }
+ 
+ /// The best session of each exercise, a to z.
+ pub fn best(sessions: &[Session]) -> Vec<Session> {
+-    todo!()
++    best::best(sessions)
+ }
+diff --git a/core/src/session.rs b/core/src/session.rs
+new file mode 100644
+index 0000000..c3c82de
+--- /dev/null
++++ b/core/src/session.rs
+@@ -0,0 +1,142 @@
++//! Session validation, `;`-delimited log parsing/formatting, sorting, filtering, and purge rules.
++
++use crate::Session;
++use crate::weight::parse_file_weight;
++
++/// Returns true if `name` is a non-empty exercise name matching `[a-z0-9-]+`.
++pub fn is_valid_exercise(name: &str) -> bool {
++    !name.is_empty()
++        && name
++            .chars()
++            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
++}
++
++/// Parses a `setsxreps` string where both sets and reps are integers in `1..=99`.
++pub fn parse_sets_reps(text: &str) -> Option<(i32, i32)> {
++    let (sets_str, reps_str) = text.split_once('x')?;
++    if reps_str.contains('x') {
++        return None;
++    }
++    let sets = sets_str.parse::<i32>().ok()?;
++    let reps = reps_str.parse::<i32>().ok()?;
++    if (1..=99).contains(&sets) && (1..=99).contains(&reps) {
++        Some((sets, reps))
++    } else {
++        None
++    }
++}
++
++/// Parses one `;`-delimited log line, preserving legacy reader checks (`sets == 0`, `reps == 0`,
++/// or `weight == 0.0` are rejected; negative values are accepted).
++pub fn parse_log_line(line: &str) -> Option<Session> {
++    let mut parts = line.split(';');
++    let date = parts.next()?;
++    let exercise = parts.next()?;
++    let sets_str = parts.next()?;
++    let reps_str = parts.next()?;
++    let weight_str = parts.next()?;
++    if parts.next().is_some() {
++        return None;
++    }
++
++    let sets = sets_str.parse::<i32>().ok()?;
++    let reps = reps_str.parse::<i32>().ok()?;
++    if sets == 0 || reps == 0 {
++        return None;
++    }
++    let weight = parse_file_weight(weight_str)?;
++
++    Some(Session {
++        date: date.to_string(),
++        exercise: exercise.to_string(),
++        sets,
++        reps,
++        weight,
++    })
++}
++
++/// Parses an entire `;`-delimited log text. On error, returns the 1-based line number of the
++/// first broken line.
++pub fn parse_log(text: &str) -> Result<Vec<Session>, usize> {
++    let mut sessions = Vec::new();
++    for (idx, line) in text.lines().enumerate() {
++        match parse_log_line(line) {
++            Some(session) => sessions.push(session),
++            None => return Err(idx + 1),
++        }
++    }
++    Ok(sessions)
++}
++
++/// Formats one session as a `;`-delimited log line (without trailing newline).
++pub fn format_log_line(session: &Session) -> String {
++    format!(
++        "{};{};{};{};{}",
++        session.date,
++        session.exercise,
++        session.sets,
++        session.reps,
++        session.weight.to_file_string()
++    )
++}
++
++/// Formats a slice of sessions as `;`-delimited lines, each terminated with `\n`.
++pub fn format_log(sessions: &[Session]) -> String {
++    let mut out = String::new();
++    for session in sessions {
++        out.push_str(&format_log_line(session));
++        out.push('\n');
++    }
++    out
++}
++
++/// Sorts sessions stably in ascending order of `date`.
++pub fn sort_by_date(sessions: &mut [Session]) {
++    sessions.sort_by(|a, b| a.date.cmp(&b.date));
++}
++
++/// A session paired with the Monday date of its week.
++#[derive(Clone, Debug, PartialEq)]
++pub struct TaggedSession {
++    pub session: Session,
++    pub week: String,
++}
++
++/// Returns sessions for `exercise`, stably sorted by date and tagged with each session's week Monday.
++pub fn show_sessions(sessions: &[Session], exercise: &str) -> Vec<TaggedSession> {
++    let mut matching: Vec<Session> = sessions
++        .iter()
++        .filter(|s| s.exercise == exercise)
++        .cloned()
++        .collect();
++    sort_by_date(&mut matching);
++    matching
++        .into_iter()
++        .map(|session| {
++            let week = crate::week::monday(&session.date);
++            TaggedSession { session, week }
++        })
++        .collect()
++}
++
++/// Result of purging sessions before a cutoff date.
++#[derive(Clone, Debug, PartialEq)]
++pub struct PurgeResult {
++    pub kept: Vec<Session>,
++    pub purged: usize,
++}
++
++/// Partitions `sessions` into those strictly before `before` (counted in `purged`) and those
++/// on or after `before` (preserved in original order in `kept`).
++pub fn purge_before(sessions: &[Session], before: &str) -> PurgeResult {
++    let mut kept = Vec::new();
++    let mut purged = 0;
++    for session in sessions {
++        if session.date.as_str() < before {
++            purged += 1;
++        } else {
++            kept.push(session.clone());
++        }
++    }
++    PurgeResult { kept, purged }
++}
+diff --git a/core/src/week.rs b/core/src/week.rs
+new file mode 100644
+index 0000000..e6442b6
+--- /dev/null
++++ b/core/src/week.rs
+@@ -0,0 +1,90 @@
++//! Week-start (Monday), week-span (Monday..=Sunday), and weekly summary rules.
++
++use crate::{Session, Week};
++
++fn parse_date_fields(date: &str) -> (i64, i64, i64) {
++    let y = date
++        .get(0..4)
++        .and_then(|s| s.parse::<i64>().ok())
++        .unwrap_or(1970);
++    let m = date
++        .get(5..7)
++        .and_then(|s| s.parse::<i64>().ok())
++        .unwrap_or(1);
++    let d = date
++        .get(8..10)
++        .and_then(|s| s.parse::<i64>().ok())
++        .unwrap_or(1);
++    (y, m, d)
++}
++
++fn ymd_to_days(year: i64, month: i64, day: i64) -> i64 {
++    let y = if month <= 2 { year - 1 } else { year };
++    let era = y.div_euclid(400);
++    let yoe = y - era * 400;
++    let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
++    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++    era * 146097 + doe - 719468
++}
++
++fn days_to_ymd(days: i64) -> (i64, i64, i64) {
++    let z = days + 719468;
++    let era = z.div_euclid(146097);
++    let doe = z - era * 146097;
++    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
++    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    let mp = (5 * doy + 2) / 153;
++    let d = doy - (153 * mp + 2) / 5 + 1;
++    let mut m = mp + 3;
++    let mut y = yoe + era * 400;
++    if m > 12 {
++        m -= 12;
++        y += 1;
++    }
++    (y, m, d)
++}
++
++fn monday_days(date: &str) -> i64 {
++    let (y, m, d) = parse_date_fields(date);
++    let days = ymd_to_days(y, m, d);
++    days - (days + 3).rem_euclid(7)
++}
++
++/// The Monday of the week containing `date`.
++pub fn monday(date: &str) -> String {
++    let (y, m, d) = days_to_ymd(monday_days(date));
++    format!("{y:04}-{m:02}-{d:02}")
++}
++
++/// The `(Monday, Sunday)` date span of the week containing `date`.
++pub fn week_span(date: &str) -> (String, String) {
++    let mon = monday_days(date);
++    let (my, mm, md) = days_to_ymd(mon);
++    let (sy, sm, sd) = days_to_ymd(mon + 6);
++    (
++        format!("{my:04}-{mm:02}-{md:02}"),
++        format!("{sy:04}-{sm:02}-{sd:02}"),
++    )
++}
++
++/// The week containing `date`, with sessions stably sorted by date and `total_kg`
++/// summing raw `weight.number * sets * reps` (intentionally preserving legacy behavior
++/// where pounds are added without converting to kilograms).
++pub fn week(sessions: &[Session], date: &str) -> Week {
++    let (from, to) = week_span(date);
++    let mut in_week: Vec<Session> = sessions
++        .iter()
++        .filter(|s| s.date >= from && s.date <= to)
++        .cloned()
++        .collect();
++    crate::session::sort_by_date(&mut in_week);
++    let total_kg: f64 = in_week.iter().fold(0.0, |acc, s| {
++        acc + s.weight.number * f64::from(s.sets) * f64::from(s.reps)
++    });
++    Week {
++        from,
++        to,
++        sessions: in_week,
++        total_kg,
++    }
++}
+diff --git a/core/src/weight.rs b/core/src/weight.rs
+new file mode 100644
+index 0000000..8cc529e
+--- /dev/null
++++ b/core/src/weight.rs
+@@ -0,0 +1,75 @@
++//! Weight and unit parsing, validation (`0 < w < 1000`), formatting, and `lb`-to-`kg` conversion.
++
++use crate::{Unit, Weight};
++
++/// Kilograms per pound.
++pub const LB_TO_KG: f64 = 0.45359237;
++
++impl Unit {
++    /// Display name of the unit (`"kg"` or `"lb"`).
++    pub fn as_str(self) -> &'static str {
++        match self {
++            Unit::Kg => "kg",
++            Unit::Lb => "lb",
++        }
++    }
++
++    /// Suffix written in the `;`-delimited log file (`""` for kg, `"lb"` for lb).
++    pub fn file_suffix(self) -> &'static str {
++        match self {
++            Unit::Kg => "",
++            Unit::Lb => "lb",
++        }
++    }
++}
++
++impl Weight {
++    /// Converts the weight to kilograms.
++    pub fn in_kg(self) -> f64 {
++        match self.unit {
++            Unit::Kg => self.number,
++            Unit::Lb => self.number * LB_TO_KG,
++        }
++    }
++
++    /// Formats the weight for the `;`-delimited log file.
++    pub fn to_file_string(self) -> String {
++        format!("{}{}", self.number, self.unit.file_suffix())
++    }
++}
++
++/// Parses a numeric weight value in the given unit, enforcing `0 < w < 1000`.
++pub fn parse_weight(text: &str, unit: Unit) -> Option<Weight> {
++    let number = text.parse::<f64>().ok()?;
++    if number > 0.0 && number < 1000.0 {
++        Some(Weight { number, unit })
++    } else {
++        None
++    }
++}
++
++/// Parses a weight field from an import CSV (`80`, `80kg`, or `175lb`), enforcing `0 < w < 1000`.
++pub fn parse_import_weight(text: &str) -> Option<Weight> {
++    if let Some(rest) = text.strip_suffix("kg") {
++        parse_weight(rest, Unit::Kg)
++    } else if let Some(rest) = text.strip_suffix("lb") {
++        parse_weight(rest, Unit::Lb)
++    } else {
++        parse_weight(text, Unit::Kg)
++    }
++}
++
++/// Parses a weight field from the `;`-delimited log file, matching legacy reader rules
++/// (optional `"lb"` suffix, rejects `0.0` or unparseable values, accepts negative values).
++pub fn parse_file_weight(text: &str) -> Option<Weight> {
++    let (raw, unit) = if let Some(rest) = text.strip_suffix("lb") {
++        (rest, Unit::Lb)
++    } else {
++        (text, Unit::Kg)
++    };
++    let number = raw.parse::<f64>().ok()?;
++    if number == 0.0 {
++        return None;
++    }
++    Some(Weight { number, unit })
++}
+diff --git a/legacy/src/main.rs b/legacy/src/main.rs
+index 9a58f28..9e4be9c 100644
+--- a/legacy/src/main.rs
++++ b/legacy/src/main.rs
+@@ -10,6 +10,32 @@
+ use std::fs;
+ use std::process::exit;
+ 
++use workout_core::Session;
++
++fn workout_file() -> String {
++    std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string())
++}
++
++fn read_sessions(file: &str) -> Vec<Session> {
++    let mut text = String::new();
++    if std::path::Path::new(file).exists() {
++        text = match fs::read_to_string(file) {
++            Ok(t) => t,
++            Err(_) => {
++                eprintln!("cannot read {}", file);
++                exit(1);
++            }
++        };
++    }
++    match workout_core::parse_log(&text) {
++        Ok(sessions) => sessions,
++        Err(line_no) => {
++            eprintln!("{}: line {} is broken", file, line_no);
++            exit(1);
++        }
++    }
++}
++
+ fn main() {
+     let args: Vec<String> = std::env::args().collect();
+     let mut cmd = "".to_string();
+@@ -94,89 +120,62 @@ fn do_log(args: Vec<String>) {
+         eprintln!("unknown argument: {}", a);
+         exit(2);
+     }
+-    let mut ok = name != "";
+-    for c in name.chars() {
+-        if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+-            ok = false;
+-        }
+-    }
+-    if !ok {
++    if !workout_core::is_valid_exercise(&name) {
+         eprintln!("bad exercise: {}", name);
+         exit(2);
+     }
+-    let sr: Vec<&str> = sets_text.split('x').collect();
+-    let mut s = 0;
+-    let mut r = 0;
+-    if sr.len() == 2 {
+-        s = sr[0].parse::<i32>().unwrap_or(0);
+-        r = sr[1].parse::<i32>().unwrap_or(0);
+-    }
+-    if s < 1 || r < 1 || s > 99 || r > 99 {
+-        eprintln!("bad sets: {}", sets_text);
+-        exit(2);
+-    }
++    let (s, r) = match workout_core::parse_sets_reps(&sets_text) {
++        Some(sr) => sr,
++        None => {
++            eprintln!("bad sets: {}", sets_text);
++            exit(2);
++        }
++    };
+     if (kg == "") == (lb == "") {
+         eprintln!("give --kg or --lb");
+         exit(2);
+     }
+-    let mut w = kg.clone();
+-    if kg == "" {
+-        w = lb.clone();
+-    }
+-    let num = w.parse::<f64>().unwrap_or(0.0);
+-    if !(num > 0.0 && num < 1000.0) {
+-        eprintln!("bad weight: {}", w);
+-        exit(2);
+-    }
+-    // check the date
+-    let mut good = true;
+-    let mut y = 0;
+-    let mut m = 0;
+-    let mut d = 0;
+-    let dp: Vec<&str> = on.split('-').collect();
+-    if dp.len() != 3 || on.len() != 10 || dp[0].len() != 4 || dp[1].len() != 2 {
+-        good = false;
++    let (w, unit) = if kg == "" {
++        (lb.as_str(), workout_core::Unit::Lb)
+     } else {
+-        y = dp[0].parse::<i32>().unwrap_or(0);
+-        m = dp[1].parse::<i32>().unwrap_or(0);
+-        d = dp[2].parse::<i32>().unwrap_or(0);
+-    }
+-    if y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 {
+-        good = false;
+-    }
+-    if m == 1 || m == 3 || m == 5 || m == 7 || m == 8 || m == 10 || m == 12 {
+-        if d > 31 {
+-            good = false;
+-        }
+-    } else if m == 2 {
+-        if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+-            if d > 29 {
+-                good = false;
+-            }
+-        } else if d > 28 {
+-            good = false;
++        (kg.as_str(), workout_core::Unit::Kg)
++    };
++    let weight = match workout_core::parse_weight(w, unit) {
++        Some(weight) => weight,
++        None => {
++            eprintln!("bad weight: {}", w);
++            exit(2);
+         }
+-    } else if d > 30 {
+-        good = false;
+-    }
+-    if !good {
++    };
++    // check the date
++    if !workout_core::is_date(&on) {
+         eprintln!("bad date: {}", on);
+         exit(2);
+     }
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
++    let session = Session {
++        date: on,
++        exercise: name,
++        sets: s,
++        reps: r,
++        weight,
++    };
++    let file = workout_file();
+     let mut text = fs::read_to_string(&file).unwrap_or("".to_string());
+-    let mut unit = "kg";
+-    if kg == "" {
+-        unit = "lb";
+-        text = text + &format!("{};{};{};{};{}lb\n", on, name, s, r, num);
+-    } else {
+-        text = text + &format!("{};{};{};{};{}\n", on, name, s, r, num);
+-    }
++    text.push_str(&workout_core::format_log_line(&session));
++    text.push('\n');
+     if fs::write(&file, text).is_err() {
+         eprintln!("cannot write {}", file);
+         exit(1);
+     }
+-    println!("logged {} {}x{} {} {} on {}", name, s, r, num, unit, on);
++    println!(
++        "logged {} {}x{} {} {} on {}",
++        session.exercise,
++        session.sets,
++        session.reps,
++        session.weight.number,
++        session.weight.unit.as_str(),
++        session.date
++    );
+ }
+ 
+ fn do_show(args: Vec<String>) {
+@@ -198,143 +197,46 @@ fn do_show(args: Vec<String>) {
+         eprintln!("unknown argument: {}", a);
+         exit(2);
+     }
+-    let mut ok = name != "";
+-    for c in name.chars() {
+-        if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+-            ok = false;
+-        }
+-    }
+-    if !ok {
++    if !workout_core::is_valid_exercise(&name) {
+         eprintln!("bad exercise: {}", name);
+         exit(2);
+     }
+     // read the file
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
+-    let mut dates: Vec<String> = Vec::new();
+-    let mut names: Vec<String> = Vec::new();
+-    let mut sets: Vec<i32> = Vec::new();
+-    let mut reps: Vec<i32> = Vec::new();
+-    let mut weights: Vec<f64> = Vec::new();
+-    let mut units: Vec<String> = Vec::new();
+-    let mut text = String::new();
+-    if std::path::Path::new(&file).exists() {
+-        text = match fs::read_to_string(&file) {
+-            Ok(t) => t,
+-            Err(_) => {
+-                eprintln!("cannot read {}", file);
+-                exit(1);
+-            }
+-        };
+-    }
+-    let mut n = 0;
+-    for line in text.lines() {
+-        n += 1;
+-        let p: Vec<&str> = line.split(";").collect();
+-        if p.len() != 5 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        let mut w = p[4].to_string();
+-        let mut u = "kg".to_string();
+-        if w.ends_with("lb") {
+-            w = w[..w.len() - 2].to_string();
+-            u = "lb".to_string();
+-        }
+-        let s = p[2].parse::<i32>().unwrap_or(0);
+-        let r = p[3].parse::<i32>().unwrap_or(0);
+-        let kg = w.parse::<f64>().unwrap_or(0.0);
+-        if s == 0 || r == 0 || kg == 0.0 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        dates.push(p[0].to_string());
+-        names.push(p[1].to_string());
+-        sets.push(s);
+-        reps.push(r);
+-        weights.push(kg);
+-        units.push(u);
+-    }
+-    // sort by date
+-    let mut a = 0;
+-    while a < dates.len() {
+-        let mut b = 0;
+-        while b + 1 < dates.len() {
+-            if dates[b] > dates[b + 1] {
+-                dates.swap(b, b + 1);
+-                names.swap(b, b + 1);
+-                sets.swap(b, b + 1);
+-                reps.swap(b, b + 1);
+-                weights.swap(b, b + 1);
+-                units.swap(b, b + 1);
+-            }
+-            b += 1;
+-        }
+-        a += 1;
+-    }
+-    let mut count = 0;
+-    let mut last = "".to_string();
++    let file = workout_file();
++    let sessions = read_sessions(&file);
++    let entries = workout_core::show_sessions(&sessions, &name);
++    let mut last = String::new();
+     if json {
+         print!("{{\"exercise\":\"{}\",\"sessions\":[", name);
+     } else {
+         println!("{}", name);
+     }
+-    let mut k = 0;
+-    while k < dates.len() {
+-        if names[k] != name {
+-            k += 1;
+-            continue;
+-        }
+-        // monday of the week, with the day number formula from the internet
+-        let y = dates[k][0..4].parse::<i64>().unwrap_or(1970);
+-        let m = dates[k][5..7].parse::<i64>().unwrap_or(1);
+-        let d = dates[k][8..10].parse::<i64>().unwrap_or(1);
+-        let mut yy = y;
+-        if m <= 2 {
+-            yy -= 1;
+-        }
+-        let era = yy / 400;
+-        let yoe = yy - era * 400;
+-        let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+-        let days = era * 146097 + doe - 719468;
+-        let monday = days - (days + 3) % 7;
+-        // and back to a date
+-        let z = monday + 719468;
+-        let era = z / 146097;
+-        let doe = z - era * 146097;
+-        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+-        let mp = (5 * doy + 2) / 153;
+-        let dd = doy - (153 * mp + 2) / 5 + 1;
+-        let mut mm = mp + 3;
+-        let mut yy = yoe + era * 400;
+-        if mm > 12 {
+-            mm -= 12;
+-            yy += 1;
+-        }
+-        let week = format!("{:04}-{:02}-{:02}", yy, mm, dd);
++    for (idx, entry) in entries.iter().enumerate() {
++        let s = &entry.session;
+         if json {
+-            if count > 0 {
++            if idx > 0 {
+                 print!(",");
+             }
+-            print!("{{\"date\":\"{}\",\"week\":\"{}\",", dates[k], week);
+-            print!("\"sets\":{},\"reps\":{},", sets[k], reps[k]);
+-            print!("\"weight\":{},\"unit\":\"{}\"}}", weights[k], units[k]);
++            print!("{{\"date\":\"{}\",\"week\":\"{}\",", s.date, entry.week);
++            print!("\"sets\":{},\"reps\":{},", s.sets, s.reps);
++            print!(
++                "\"weight\":{},\"unit\":\"{}\"}}",
++                s.weight.number,
++                s.weight.unit.as_str()
++            );
+         } else {
+-            if week != last {
+-                println!("week of {}", week);
+-                last = week;
++            if entry.week != last {
++                println!("week of {}", entry.week);
++                last = entry.week.clone();
+             }
+-            print!("  {}  {}x{}", dates[k], sets[k], reps[k]);
+-            println!("  {} {}", weights[k], units[k]);
++            print!("  {}  {}x{}", s.date, s.sets, s.reps);
++            println!("  {} {}", s.weight.number, s.weight.unit.as_str());
+         }
+-        count += 1;
+-        k += 1;
+     }
+     if json {
+         println!("]}}");
+     } else {
+-        println!("{} sessions", count);
++        println!("{} sessions", entries.len());
+     }
+ }
+ 
+@@ -362,174 +264,40 @@ fn do_week(args: Vec<String>) {
+         exit(2);
+     }
+     // check the date
+-    let mut good = true;
+-    let mut y = 0;
+-    let mut m = 0;
+-    let mut d = 0;
+-    let dp: Vec<&str> = of.split('-').collect();
+-    if dp.len() != 3 || of.len() != 10 || dp[0].len() != 4 || dp[1].len() != 2 {
+-        good = false;
+-    } else {
+-        y = dp[0].parse::<i32>().unwrap_or(0);
+-        m = dp[1].parse::<i32>().unwrap_or(0);
+-        d = dp[2].parse::<i32>().unwrap_or(0);
+-    }
+-    if y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 {
+-        good = false;
+-    }
+-    let ml = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+-    if good && d > ml[(m - 1) as usize] {
+-        if !(m == 2 && d == 29 && y % 4 == 0) {
+-            good = false;
+-        }
+-    }
+-    if !good {
++    if !workout_core::is_date(&of) {
+         eprintln!("bad date: {}", of);
+         exit(2);
+     }
+-    // walk back to monday
+-    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+-    loop {
+-        let mut yy = y;
+-        if m < 3 {
+-            yy -= 1;
+-        }
+-        let wd = (yy + yy / 4 - yy / 100 + yy / 400 + t[(m - 1) as usize] + d) % 7;
+-        if wd == 1 {
+-            break;
+-        }
+-        d -= 1;
+-        if d == 0 {
+-            m -= 1;
+-            if m == 0 {
+-                m = 12;
+-                y -= 1;
+-            }
+-            d = ml[(m - 1) as usize];
+-            if m == 2 && y % 4 == 0 {
+-                d = 29;
+-            }
+-        }
+-    }
+-    let from = format!("{:04}-{:02}-{:02}", y, m, d);
+-    // and six days on to sunday
+-    let mut q = 0;
+-    while q < 6 {
+-        d += 1;
+-        let mut len = 31;
+-        if m == 4 || m == 6 || m == 9 || m == 11 {
+-            len = 30;
+-        }
+-        if m == 2 {
+-            len = 28;
+-            if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+-                len = 29;
+-            }
+-        }
+-        if d > len {
+-            d = 1;
+-            m += 1;
+-            if m > 12 {
+-                m = 1;
+-                y += 1;
+-            }
+-        }
+-        q += 1;
+-    }
+-    let to = format!("{:04}-{:02}-{:02}", y, m, d);
+     // read the file
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
+-    let mut dates: Vec<String> = Vec::new();
+-    let mut names: Vec<String> = Vec::new();
+-    let mut sets: Vec<i32> = Vec::new();
+-    let mut reps: Vec<i32> = Vec::new();
+-    let mut weights: Vec<f64> = Vec::new();
+-    let mut units: Vec<String> = Vec::new();
+-    let mut text = String::new();
+-    if std::path::Path::new(&file).exists() {
+-        text = match fs::read_to_string(&file) {
+-            Ok(t) => t,
+-            Err(_) => {
+-                eprintln!("cannot read {}", file);
+-                exit(1);
+-            }
+-        };
+-    }
+-    let mut n = 0;
+-    for line in text.lines() {
+-        n += 1;
+-        let p: Vec<&str> = line.split(";").collect();
+-        if p.len() != 5 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        let mut w = p[4].to_string();
+-        let mut u = "kg".to_string();
+-        if w.ends_with("lb") {
+-            w = w[..w.len() - 2].to_string();
+-            u = "lb".to_string();
+-        }
+-        let s = p[2].parse::<i32>().unwrap_or(0);
+-        let r = p[3].parse::<i32>().unwrap_or(0);
+-        let kg = w.parse::<f64>().unwrap_or(0.0);
+-        if s == 0 || r == 0 || kg == 0.0 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        dates.push(p[0].to_string());
+-        names.push(p[1].to_string());
+-        sets.push(s);
+-        reps.push(r);
+-        weights.push(kg);
+-        units.push(u);
+-    }
+-    // sort by date
+-    let mut a = 0;
+-    while a < dates.len() {
+-        let mut b = 0;
+-        while b + 1 < dates.len() {
+-            if dates[b] > dates[b + 1] {
+-                dates.swap(b, b + 1);
+-                names.swap(b, b + 1);
+-                sets.swap(b, b + 1);
+-                reps.swap(b, b + 1);
+-                weights.swap(b, b + 1);
+-                units.swap(b, b + 1);
+-            }
+-            b += 1;
+-        }
+-        a += 1;
+-    }
++    let file = workout_file();
++    let sessions = read_sessions(&file);
++    let w = workout_core::week(&sessions, &of);
+     if json {
+-        print!("{{\"from\":\"{}\",\"to\":\"{}\",\"sessions\":[", from, to);
++        print!("{{\"from\":\"{}\",\"to\":\"{}\",\"sessions\":[", w.from, w.to);
+     } else {
+-        println!("week {} to {}", from, to);
++        println!("week {} to {}", w.from, w.to);
+     }
+-    let mut count = 0;
+-    let mut total = 0.0;
+-    let mut k = 0;
+-    while k < dates.len() {
+-        if dates[k] >= from && dates[k] <= to {
+-            if json {
+-                if count > 0 {
+-                    print!(",");
+-                }
+-                print!("{{\"date\":\"{}\",\"exercise\":\"{}\",", dates[k], names[k]);
+-                print!("\"sets\":{},\"reps\":{},", sets[k], reps[k]);
+-                print!("\"weight\":{},\"unit\":\"{}\"}}", weights[k], units[k]);
+-            } else {
+-                print!("  {}  {}  {}x{}", dates[k], names[k], sets[k], reps[k]);
+-                println!("  {} {}", weights[k], units[k]);
++    for (idx, s) in w.sessions.iter().enumerate() {
++        if json {
++            if idx > 0 {
++                print!(",");
+             }
+-            total += weights[k] * sets[k] as f64 * reps[k] as f64;
+-            count += 1;
++            print!("{{\"date\":\"{}\",\"exercise\":\"{}\",", s.date, s.exercise);
++            print!("\"sets\":{},\"reps\":{},", s.sets, s.reps);
++            print!(
++                "\"weight\":{},\"unit\":\"{}\"}}",
++                s.weight.number,
++                s.weight.unit.as_str()
++            );
++        } else {
++            print!("  {}  {}  {}x{}", s.date, s.exercise, s.sets, s.reps);
++            println!("  {} {}", s.weight.number, s.weight.unit.as_str());
+         }
+-        k += 1;
+     }
+     if json {
+-        println!("],\"count\":{},\"total_kg\":{:.1}}}", count, total);
++        println!("],\"count\":{},\"total_kg\":{:.1}}}", w.sessions.len(), w.total_kg);
+     } else {
+-        println!("{} sessions, {:.1} kg moved", count, total);
++        println!("{} sessions, {:.1} kg moved", w.sessions.len(), w.total_kg);
+     }
+ }
+ 
+@@ -547,150 +315,36 @@ fn do_best(args: Vec<String>) {
+         exit(2);
+     }
+     // read the file
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
+-    let mut dates: Vec<String> = Vec::new();
+-    let mut names: Vec<String> = Vec::new();
+-    let mut sets: Vec<i32> = Vec::new();
+-    let mut reps: Vec<i32> = Vec::new();
+-    let mut weights: Vec<f64> = Vec::new();
+-    let mut units: Vec<String> = Vec::new();
+-    let mut text = String::new();
+-    if std::path::Path::new(&file).exists() {
+-        text = match fs::read_to_string(&file) {
+-            Ok(t) => t,
+-            Err(_) => {
+-                eprintln!("cannot read {}", file);
+-                exit(1);
+-            }
+-        };
+-    }
+-    let mut n = 0;
+-    for line in text.lines() {
+-        n += 1;
+-        let p: Vec<&str> = line.split(";").collect();
+-        if p.len() != 5 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        let mut w = p[4].to_string();
+-        let mut u = "kg".to_string();
+-        if w.ends_with("lb") {
+-            w = w[..w.len() - 2].to_string();
+-            u = "lb".to_string();
+-        }
+-        let s = p[2].parse::<i32>().unwrap_or(0);
+-        let r = p[3].parse::<i32>().unwrap_or(0);
+-        let kg = w.parse::<f64>().unwrap_or(0.0);
+-        if s == 0 || r == 0 || kg == 0.0 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        dates.push(p[0].to_string());
+-        names.push(p[1].to_string());
+-        sets.push(s);
+-        reps.push(r);
+-        weights.push(kg);
+-        units.push(u);
+-    }
+-    // sort by date
+-    let mut a = 0;
+-    while a < dates.len() {
+-        let mut b = 0;
+-        while b + 1 < dates.len() {
+-            if dates[b] > dates[b + 1] {
+-                dates.swap(b, b + 1);
+-                names.swap(b, b + 1);
+-                sets.swap(b, b + 1);
+-                reps.swap(b, b + 1);
+-                weights.swap(b, b + 1);
+-                units.swap(b, b + 1);
+-            }
+-            b += 1;
+-        }
+-        a += 1;
+-    }
+-    // all exercises, a to z
+-    let mut all: Vec<String> = Vec::new();
+-    for x in &names {
+-        if !all.contains(x) {
+-            all.push(x.clone());
+-        }
+-    }
+-    all.sort();
++    let file = workout_file();
++    let sessions = read_sessions(&file);
++    let entries = workout_core::best_with_weeks(&sessions);
+     if json {
+         print!("[");
+     }
+-    let mut first = true;
+-    for x in &all {
+-        let mut top = 0.0;
+-        let mut at = 0;
+-        let mut k = 0;
+-        while k < dates.len() {
+-            if &names[k] == x {
+-                let mut v = weights[k];
+-                if units[k] == "lb" {
+-                    v = v * 0.45359237;
+-                }
+-                if v > top {
+-                    top = v;
+-                    at = k;
+-                }
+-            }
+-            k += 1;
+-        }
+-        // monday again: count the days from 1 january 1970, a thursday
+-        let mut y = 1970;
+-        let mut m = 1;
+-        let mut d = 1;
+-        let mut wd = 4;
+-        let mut week = "1969-12-29".to_string();
+-        loop {
+-            let today = format!("{:04}-{:02}-{:02}", y, m, d);
+-            if wd == 1 {
+-                week = today.clone();
+-            }
+-            if today >= dates[at] {
+-                break;
+-            }
+-            wd = (wd + 1) % 7;
+-            d += 1;
+-            let mut len = 31;
+-            if m == 4 || m == 6 || m == 9 || m == 11 {
+-                len = 30;
+-            }
+-            if m == 2 {
+-                len = 28;
+-                if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+-                    len = 29;
+-                }
+-            }
+-            if d > len {
+-                d = 1;
+-                m += 1;
+-            }
+-            if m > 12 {
+-                m = 1;
+-                y += 1;
+-            }
+-        }
++    for (idx, entry) in entries.iter().enumerate() {
++        let s = &entry.session;
+         if json {
+-            if !first {
++            if idx > 0 {
+                 print!(",");
+             }
+-            print!("{{\"exercise\":\"{}\",\"date\":\"{}\",", x, dates[at]);
+-            print!("\"week\":\"{}\",\"sets\":{},", week, sets[at]);
+-            print!("\"reps\":{},\"weight\":{},", reps[at], weights[at]);
+-            print!("\"unit\":\"{}\"}}", units[at]);
++            print!("{{\"exercise\":\"{}\",\"date\":\"{}\",", s.exercise, s.date);
++            print!("\"week\":\"{}\",\"sets\":{},", entry.week, s.sets);
++            print!("\"reps\":{},\"weight\":{},", s.reps, s.weight.number);
++            print!("\"unit\":\"{}\"}}", s.weight.unit.as_str());
+         } else {
+-            print!("{}  {} {}", x, weights[at], units[at]);
+-            print!("  {}x{}  {}", sets[at], reps[at], dates[at]);
+-            println!("  week of {}", week);
++            print!(
++                "{}  {} {}",
++                s.exercise,
++                s.weight.number,
++                s.weight.unit.as_str()
++            );
++            print!("  {}x{}  {}", s.sets, s.reps, s.date);
++            println!("  week of {}", entry.week);
+         }
+-        first = false;
+     }
+     if json {
+         println!("]");
+-    } else if first {
++    } else if entries.is_empty() {
+         println!("nothing logged");
+     }
+ }
+@@ -724,106 +378,39 @@ fn do_import(args: Vec<String>) {
+             exit(1);
+         }
+     };
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
++    let file = workout_file();
+     let mut text = fs::read_to_string(&file).unwrap_or("".to_string());
+-    let mut n = 0;
+-    let mut imported = 0;
+-    let mut skipped = 0;
+-    for line in input.lines() {
+-        n += 1;
+-        if line == "" || line == "date,exercise,sets,weight" {
+-            continue;
+-        }
+-        let p: Vec<&str> = line.split(",").collect();
+-        if p.len() != 4 {
+-            eprintln!("line {}: needs 4 fields: {}", n, line);
+-            skipped += 1;
+-            continue;
+-        }
+-        let on = p[0];
+-        let ex = p[1];
+-        // check the date
+-        let mut good = true;
+-        let mut y = 0;
+-        let mut m = 0;
+-        let mut d = 0;
+-        let dp: Vec<&str> = on.split('-').collect();
+-        if dp.len() != 3 || on.len() != 10 || dp[0].len() != 4 || dp[1].len() != 2 {
+-            good = false;
+-        } else {
+-            y = dp[0].parse::<i32>().unwrap_or(0);
+-            m = dp[1].parse::<i32>().unwrap_or(0);
+-            d = dp[2].parse::<i32>().unwrap_or(0);
+-        }
+-        if y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 {
+-            good = false;
+-        }
+-        if m == 1 || m == 3 || m == 5 || m == 7 || m == 8 || m == 10 || m == 12 {
+-            if d > 31 {
+-                good = false;
++    let result = workout_core::parse_import_csv(&input);
++    for err in &result.errors {
++        match &err.kind {
++            workout_core::ImportErrorKind::NeedsFourFields(line) => {
++                eprintln!("line {}: needs 4 fields: {}", err.line, line);
+             }
+-        } else if m == 2 {
+-            if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+-                if d > 29 {
+-                    good = false;
+-                }
+-            } else if d > 28 {
+-                good = false;
++            workout_core::ImportErrorKind::BadDate(v) => {
++                eprintln!("line {}: bad date: {}", err.line, v);
+             }
+-        } else if d > 30 {
+-            good = false;
+-        }
+-        if !good {
+-            eprintln!("line {}: bad date: {}", n, on);
+-            skipped += 1;
+-            continue;
+-        }
+-        let mut ok = ex != "";
+-        for c in ex.chars() {
+-            if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+-                ok = false;
++            workout_core::ImportErrorKind::BadExercise(v) => {
++                eprintln!("line {}: bad exercise: {}", err.line, v);
++            }
++            workout_core::ImportErrorKind::BadSets(v) => {
++                eprintln!("line {}: bad sets: {}", err.line, v);
++            }
++            workout_core::ImportErrorKind::BadWeight(v) => {
++                eprintln!("line {}: bad weight: {}", err.line, v);
+             }
+         }
+-        if !ok {
+-            eprintln!("line {}: bad exercise: {}", n, ex);
+-            skipped += 1;
+-            continue;
+-        }
+-        let sr: Vec<&str> = p[2].split('x').collect();
+-        let mut s = 0;
+-        let mut r = 0;
+-        if sr.len() == 2 {
+-            s = sr[0].parse::<i32>().unwrap_or(0);
+-            r = sr[1].parse::<i32>().unwrap_or(0);
+-        }
+-        if s < 1 || r < 1 || s > 99 || r > 99 {
+-            eprintln!("line {}: bad sets: {}", n, p[2]);
+-            skipped += 1;
+-            continue;
+-        }
+-        let mut w = p[3].to_string();
+-        let mut lb = "";
+-        if w.ends_with("kg") {
+-            w = w[..w.len() - 2].to_string();
+-        } else if w.ends_with("lb") {
+-            w = w[..w.len() - 2].to_string();
+-            lb = "lb";
+-        }
+-        let num = w.parse::<f64>().unwrap_or(0.0);
+-        if !(num > 0.0 && num < 1000.0) {
+-            eprintln!("line {}: bad weight: {}", n, p[3]);
+-            skipped += 1;
+-            continue;
+-        }
+-        text = text + &format!("{};{};{};{};{}{}\n", on, ex, s, r, num, lb);
+-        imported += 1;
+     }
++    text.push_str(&workout_core::format_log(&result.sessions));
+     if fs::write(&file, text).is_err() {
+         eprintln!("cannot write {}", file);
+         exit(1);
+     }
+-    println!("imported {}, skipped {}", imported, skipped);
+-    if skipped > 0 {
++    println!(
++        "imported {}, skipped {}",
++        result.sessions.len(),
++        result.errors.len()
++    );
++    if !result.errors.is_empty() {
+         exit(1);
+     }
+ }
+@@ -846,107 +433,18 @@ fn do_purge(args: Vec<String>) {
+         exit(2);
+     }
+     // check the date
+-    let mut good = true;
+-    let mut y = 0;
+-    let mut m = 0;
+-    let mut d = 0;
+-    let dp: Vec<&str> = before.split('-').collect();
+-    if dp.len() != 3 || before.len() != 10 || dp[0].len() != 4 || dp[1].len() != 2 {
+-        good = false;
+-    } else {
+-        y = dp[0].parse::<i32>().unwrap_or(0);
+-        m = dp[1].parse::<i32>().unwrap_or(0);
+-        d = dp[2].parse::<i32>().unwrap_or(0);
+-    }
+-    if y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 {
+-        good = false;
+-    }
+-    if m == 1 || m == 3 || m == 5 || m == 7 || m == 8 || m == 10 || m == 12 {
+-        if d > 31 {
+-            good = false;
+-        }
+-    } else if m == 2 {
+-        if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) {
+-            if d > 29 {
+-                good = false;
+-            }
+-        } else if d > 28 {
+-            good = false;
+-        }
+-    } else if d > 30 {
+-        good = false;
+-    }
+-    if !good {
++    if !workout_core::is_date(&before) {
+         eprintln!("bad date: {}", before);
+         exit(2);
+     }
+     // read the file
+-    let file = std::env::var("WORKOUT_FILE").unwrap_or("workouts.csv".to_string());
+-    let mut dates: Vec<String> = Vec::new();
+-    let mut names: Vec<String> = Vec::new();
+-    let mut sets: Vec<i32> = Vec::new();
+-    let mut reps: Vec<i32> = Vec::new();
+-    let mut weights: Vec<f64> = Vec::new();
+-    let mut units: Vec<String> = Vec::new();
+-    let mut text = String::new();
+-    if std::path::Path::new(&file).exists() {
+-        text = match fs::read_to_string(&file) {
+-            Ok(t) => t,
+-            Err(_) => {
+-                eprintln!("cannot read {}", file);
+-                exit(1);
+-            }
+-        };
+-    }
+-    let mut n = 0;
+-    for line in text.lines() {
+-        n += 1;
+-        let p: Vec<&str> = line.split(";").collect();
+-        if p.len() != 5 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        let mut w = p[4].to_string();
+-        let mut u = "kg".to_string();
+-        if w.ends_with("lb") {
+-            w = w[..w.len() - 2].to_string();
+-            u = "lb".to_string();
+-        }
+-        let s = p[2].parse::<i32>().unwrap_or(0);
+-        let r = p[3].parse::<i32>().unwrap_or(0);
+-        let kg = w.parse::<f64>().unwrap_or(0.0);
+-        if s == 0 || r == 0 || kg == 0.0 {
+-            eprintln!("{}: line {} is broken", file, n);
+-            exit(1);
+-        }
+-        dates.push(p[0].to_string());
+-        names.push(p[1].to_string());
+-        sets.push(s);
+-        reps.push(r);
+-        weights.push(kg);
+-        units.push(u);
+-    }
+-    let mut text = "".to_string();
+-    let mut purged = 0;
+-    let mut kept = 0;
+-    let mut k = 0;
+-    while k < dates.len() {
+-        if dates[k] < before {
+-            purged += 1;
+-        } else {
+-            let mut lb = "";
+-            if units[k] == "lb" {
+-                lb = "lb";
+-            }
+-            text = text + &format!("{};{};{}", dates[k], names[k], sets[k]);
+-            text = text + &format!(";{};{}{}\n", reps[k], weights[k], lb);
+-            kept += 1;
+-        }
+-        k += 1;
+-    }
++    let file = workout_file();
++    let sessions = read_sessions(&file);
++    let result = workout_core::purge_before(&sessions, &before);
++    let text = workout_core::format_log(&result.kept);
+     if fs::write(&file, text).is_err() {
+         eprintln!("cannot write {}", file);
+         exit(1);
+     }
+-    println!("purged {}, kept {}", purged, kept);
++    println!("purged {}, kept {}", result.purged, result.kept.len());
+ }
