@@ -397,3 +397,21 @@ fn a_hook_is_looked_at_also_when_no_command_ran() {
         assert!(look(hooks).is_err(), "{hooks}");
     }
 }
+
+#[test]
+fn a_session_without_a_hook_has_none_beside_it() {
+    let end = RECORD.find("\n[[call]]\nstep = 2").expect("second call");
+    let record = RECORD[..end]
+        .replace("count = 8", "count = 1")
+        .replace("\"works\"", "\"none\"")
+        .replace("hook_listed = true", "hook_listed = false");
+    assert!(check(&record, SETTINGS).is_err(), "there is one");
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("session")
+        .join(std::thread::current().name().expect("test"));
+    fs::remove_dir_all(root.join(".agents")).expect("removed");
+    let look = || checks::run(&root, &["session", "r.toml", "read_file::log"]);
+    assert_eq!(look(), Ok("ok 1 calls, 0 asked".to_string()));
+    fs::remove_file(root.join("r.toml")).expect("removed");
+    assert!(look().is_err_and(|e| e.contains("r.toml")));
+}
