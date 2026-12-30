@@ -1,5 +1,6 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod falsifiers;
 pub mod shell;
 
 const USAGE: &str = "usage: check help";
