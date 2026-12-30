@@ -198,3 +198,52 @@ kind = "run"
 type = '''WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved''''
 exit = 0
 timeout_s = 300
+
+[[step]]
+id = "wrong-best"
+kind = "run"
+type = '''sed -i.was 's/^pub fn best(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn best(' start/core/src'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-best-run"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "wrong-best-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-best-undone"
+kind = "run"
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "same-answers-after-the-move"
+kind = "run"
+type = '''make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt && diff old.txt new.txt'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-new-tool-refuses-the-byte"
+kind = "run"
+type = '''make -s -f demos/refactor/04/start.mk answers-04 IN=. TOOL=workout 2> run.log | tee app.txt'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "and-loses-nothing"
+kind = "run"
+type = '''grep -c '^2026-' byte.csv | grep -x 2 && grep -x 'exit 1' app.txt && grep -o ' 0\.0 kg moved' app.txt'''
+exit = 0
+timeout_s = 10

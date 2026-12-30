@@ -1,0 +1,136 @@
+$ make -s -f demos/refactor/04/start.mk start-04
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p workout-core --test rules > rules.log 2>&1
+[exit 101]
+$ sort rules.log | grep '^test .* FAILED$'
+test a_date_is_a_day_that_exists ... FAILED
+test a_week_ends_on_sunday ... FAILED
+test a_week_starts_on_monday ... FAILED
+test the_older_of_two_equal_bests_wins ... FAILED
+[exit 0]
+$ grep -rhE ' [*/%]=? ' start/legacy/src | grep -vc '^ *//'
+24
+[exit 0]
+$ make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log | tee old.txt
+week 2020-01-06 to 2020-01-12
+0 sessions, 0.0 kg moved
+logged row 4x10 50 kg on 2026-03-08
+exit 0
+2026-03-08;row;4;10;50
+[exit 0]
+$ git -C start add -A && git -C start apply --index ../demos/refactor/04/split.patch
+[exit 0]
+$ cmp demos/refactor/02/pins.rs start/legacy/tests/pins.rs && diff -r demos/refactor/04/core/tests start/core/tests
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 0]
+$ sort pins.log | grep '^test .* ok$'
+test best_empty_missing_and_errors ... ok
+test best_text_and_json_lb_conversion_ties_sorting_and_week_borders ... ok
+test data_file_quirk_negative_numbers_accepted_by_reader ... ok
+test end_to_end_user_workflow ... ok
+test import_arg_and_io_errors ... ok
+test import_from_file_and_stdin_all_valid ... ok
+test import_partial_writes_valid_rows_and_exits_one ... ok
+test log_argument_errors ... ok
+test log_cannot_write ... ok
+test log_date_validation_errors ... ok
+test log_kg_and_lb_creates_appends_and_normalizes_numbers ... ok
+test log_quirk_appends_without_newline_if_file_lacks_trailing_newline ... ok
+test log_validation_errors ... ok
+test purge_arg_date_and_file_errors ... ok
+test purge_before_date_border_keeps_exact_day_and_preserves_order_and_units ... ok
+test purge_missing_file_creates_empty_file ... ok
+test show_arg_and_file_errors ... ok
+test show_missing_file_and_no_matches ... ok
+test show_text_and_json_sorting_week_borders_and_units ... ok
+test usage_when_no_args_or_unknown_command ... ok
+test week_arg_date_and_file_errors ... ok
+test week_borders_first_and_last_day_text_and_json ... ok
+test week_bug_pin_lb_not_converted_in_total_kg ... ok
+test week_calendar_rollovers_and_missing_file ... ok
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p workout-core --test rules > rules.log 2>&1
+[exit 0]
+$ sort rules.log | grep '^test .* ok$'
+test a_date_is_a_day_that_exists ... ok
+test a_week_ends_on_sunday ... ok
+test a_week_starts_on_monday ... ok
+test the_older_of_two_equal_bests_wins ... ok
+[exit 0]
+$ grep -rhE ' [*/%]=? ' start/legacy/src | grep -v '^ *//'
+[exit 1]
+$ grep -rnE 'print!|println!|dbg!|std(in|out|err)|fs::|File|env::|exit\(|SystemTime|Instant' start/core/src
+[exit 1]
+$ sed -i.was 's/^pub fn is_date(.*{$/& let text = "2026-03-02";/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn is_date(' start/core/src
+pub fn is_date(text: &str) -> bool { let text = "2026-03-02";
+pub fn is_date(text: &str) -> bool { let text = "2026-03-02";
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test import_partial_writes_valid_rows_and_exits_one ... FAILED
+test log_date_validation_errors ... FAILED
+test purge_arg_date_and_file_errors ... FAILED
+test week_arg_date_and_file_errors ... FAILED
+[exit 0]
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
+[exit 0]
+$ sed -i.was 's/^pub fn monday(.*{$/& let date = "2020-01-01";/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn monday(' start/core/src
+pub fn monday(date: &str) -> String { let date = "2020-01-01";
+pub fn monday(date: &str) -> String { let date = "2020-01-01";
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test best_text_and_json_lb_conversion_ties_sorting_and_week_borders ... FAILED
+test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
+test end_to_end_user_workflow ... FAILED
+test show_text_and_json_sorting_week_borders_and_units ... FAILED
+[exit 0]
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
+[exit 0]
+$ sed -i.was 's/^pub fn week(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn week(' start/core/src
+pub fn week(sessions: &[Session], date: &str) -> Week { let sessions = &sessions[sessions.len().min(1)..];
+pub fn week(sessions: &[Session], date: &str) -> Week { let sessions = &sessions[sessions.len().min(1)..];
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
+test end_to_end_user_workflow ... FAILED
+test week_borders_first_and_last_day_text_and_json ... FAILED
+test week_bug_pin_lb_not_converted_in_total_kg ... FAILED
+[exit 0]
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
+[exit 0]
+$ WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved'
+4 sessions, 9302.5 kg moved
+[exit 0]
+$ sed -i.was 's/^pub fn best(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn best(' start/core/src
+pub fn best(sessions: &[Session]) -> Vec<Session> { let sessions = &sessions[sessions.len().min(1)..];
+pub fn best(sessions: &[Session]) -> Vec<Session> { let sessions = &sessions[sessions.len().min(1)..];
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
+[exit 0]
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
+[exit 0]
+$ make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt && diff old.txt new.txt
+[exit 0]
+$ make -s -f demos/refactor/04/start.mk answers-04 IN=. TOOL=workout 2> run.log | tee app.txt
+week 2020-01-06 to 2020-01-12
+0 sessions, 0.0 kg moved
+exit 1
+2026-03-02;squat;5;5;80
+2026-03-04;cafM-i;3;8;60
+[exit 0]
+$ grep -c '^2026-' byte.csv | grep -x 2 && grep -x 'exit 1' app.txt && grep -o ' 0\.0 kg moved' app.txt
+2
+exit 1
+ 0.0 kg moved
+[exit 0]
