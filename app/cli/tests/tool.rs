@@ -61,6 +61,20 @@ fn log_adds_one_line() {
 }
 
 #[test]
+fn log_says_what_is_wrong_with_the_data_file() {
+    let dir = folder("log-files", "");
+    fs::write(dir.join("short.csv"), "2026-03-02;squat\n").expect("log");
+    for (file, says) in [
+        ("short.csv", "short.csv: line 1 is broken\n"),
+        (".", "cannot read .\n"),
+        ("no/log.csv", "cannot write no/log.csv\n"),
+    ] {
+        let said = on(&dir, file, "log squat --sets 5x5 --kg 80 --on 2026-03-02");
+        assert_eq!(said, (1, says.to_string()));
+    }
+}
+
+#[test]
 fn a_wrong_command_line_says_why() {
     let dir = folder("usage", LOG);
     for (line, says) in [
