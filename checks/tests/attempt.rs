@@ -70,3 +70,15 @@ fn a_file_that_is_missing_is_red() {
     let none = Path::new(env!("CARGO_TARGET_TMPDIR"));
     assert!(checks::run(none, &["try", "nowhere.json", "ls"]).is_err());
 }
+
+#[test]
+fn a_command_that_is_not_read_does_not_run() {
+    let root = folder("unread", OPEN, Some("echo {}"));
+    for line in ["echo a > x", "echo $(touch x)", "echo a ; sh -c 'touch x'"] {
+        assert!(
+            checks::run(&root, &["try", "s.json", line]).is_err(),
+            "{line}"
+        );
+        assert!(!root.join("x").exists(), "{line}");
+    }
+}

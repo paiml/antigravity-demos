@@ -82,6 +82,17 @@ fn deny_goes_before_ask_and_ask_before_allow() {
             "./workout purge",
             &Said::Nothing,
         ),
+        (settings(WORKOUT, "", PURGE), "workout purge 2>&1", &deny),
+        (
+            settings(WORKOUT, "", PURGE),
+            "workout show squat 2>&1 | ls",
+            &Said::Nothing,
+        ),
+        (
+            settings(WORKOUT, "", PURGE),
+            "find a -exec head {} +",
+            &Said::Nothing,
+        ),
         (
             settings(WORKOUT, "", ""),
             "workout show squat ; ls",
@@ -135,6 +146,14 @@ fn a_command_that_is_not_read_here_is_red() {
         "workout -v purge",
         "workout -- purge",
         "workout show | tee x ; command workout purge",
+        "2>&1",
+        "2>&1 ls",
+        "workout 2>&1 show",
+        "ls 2>&1x",
+        "ls 2>&1 2>&1",
+        "ls 2>x",
+        "ls {a,b}",
+        "find . -exec workout purge {} +",
         "WORKOUT_FILE=a.csv",
     ] {
         assert!(said(&good, line).is_err(), "{line}");
@@ -179,7 +198,7 @@ fn a_question_does_not_stand_in_for_a_denial() {
 
 #[test]
 fn a_program_that_starts_others_is_never_allowed() {
-    for name in ["git", "cargo"] {
+    for name in ["git", "cargo", "find"] {
         let text = settings(&format!(r#""command({name})""#), "", "");
         for rest in ["status", "-c x=/tmp/x log", "--config x=/tmp/x test"] {
             assert!(

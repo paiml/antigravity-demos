@@ -16,7 +16,7 @@ fn reason(e: std::io::Error) -> String {
 fn execute(folder: &Path, line: &str) -> Result<String, String> {
     let here = std::env::current_exe().map_err(reason)?;
     let built = here.parent().unwrap_or(folder).display().to_string();
-    let script = "PATH=\"$1:$PATH\"; eval \"$2\"";
+    let script = "export PATH=\"$1${PATH:+:$PATH}\"; eval \"$2\"";
     let ran = shell::run(folder, &["sh", "-c", script, "sh", &built, line])?;
     Ok(format!("ran, exit {}\n{}", ran.code, ran.text.trim_end()))
 }
