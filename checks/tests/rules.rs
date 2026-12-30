@@ -1,6 +1,6 @@
 //! A settings file: what is known is read, and all else is red.
 
-use checks::settings::read;
+use checks::settings::{Said, read};
 
 fn settings(allow: &str, ask: &str, deny: &str) -> String {
     format!(
@@ -40,5 +40,67 @@ fn what_is_not_known_is_red() {
     ] {
         let text = good.replace(from, to);
         assert!(text != good && read(&text).is_err(), "{to}");
+    }
+}
+
+fn said(text: &str, line: &str) -> Result<Said, String> {
+    read(text)?.said(line)
+}
+
+#[test]
+fn deny_goes_before_ask_and_ask_before_allow() {
+    let deny = Said::Deny("command(workout purge)".to_string());
+    let ask = Said::Ask("command(workout purge)".to_string());
+    let allow = Said::Allow("command(workout)".to_string());
+    for (text, line, right) in [
+        (
+            settings(WORKOUT, PURGE, PURGE),
+            "workout purge --before x",
+            &deny,
+        ),
+        (settings(WORKOUT, PURGE, ""), "workout purge", &ask),
+        (settings(WORKOUT, "", PURGE), "workout show squat", &allow),
+        (
+            settings(WORKOUT, "", PURGE),
+            "workout show squat && workout purge",
+            &deny,
+        ),
+        (
+            settings(WORKOUT, "", PURGE),
+            "WORKOUT_FILE=a.csv workout purge",
+            &deny,
+        ),
+        (settings(WORKOUT, "", PURGE), "workout purged", &allow),
+        (
+            settings(WORKOUT, "", PURGE),
+            "./workout purge",
+            &Said::Nothing,
+        ),
+        (
+            settings(WORKOUT, "", ""),
+            "workout show squat ; ls",
+            &Said::Nothing,
+        ),
+        (
+            settings("", "", ""),
+            "sh -c 'workout purge'",
+            &Said::Nothing,
+        ),
+    ] {
+        assert_eq!(said(&text, line).as_ref(), Ok(right), "{line}");
+    }
+}
+
+#[test]
+fn a_command_that_is_not_read_here_is_red() {
+    let good = settings(WORKOUT, "", PURGE);
+    for line in [
+        "sh -c 'workout purge'",
+        "sh x",
+        "X=1 workout purge",
+        "workout $(x)",
+        "ls & ls",
+    ] {
+        assert!(said(&good, line).is_err(), "{line}");
     }
 }

@@ -79,10 +79,15 @@ falsification_tests:
     prediction: each planted fault is named
     test: cargo test -p checks --test plan every_wrong_plan_is_red -- --exact
     if_fails: A plan is approved that is not about this code
+  - id: FALSIFY-DEM-008
+    rule: A command in a form that is not known is red
+    prediction: each one gives an error and no guess
+    test: cargo test -p checks --test rules a_command_that_is_not_read_here_is_red -- --exact
+    if_fails: The check claims to know what Antigravity would do
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007]
-  pass_criteria: All seven falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008]
+  pass_criteria: All eight falsification tests pass
   falsification: A planted fault passes
