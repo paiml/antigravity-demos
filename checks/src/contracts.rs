@@ -41,14 +41,12 @@ fn run_test(root: &Path, [package, file, name]: &Test, run: Runner) -> Result<()
 
 /// Validate one contract and run its tests. Gives how many there were.
 fn judge(root: &Path, file: &str, run: Runner) -> Result<usize, String> {
-    let valid = run(
-        root,
-        &["pv", "validate", "-q", &format!("contracts/{file}")],
-    )?;
+    let path = format!("contracts/{file}");
+    let valid = run(root, &["pv", "validate", "-q", &path])?;
     if valid.code != 0 {
         return Err(format!("not valid:\n{}", valid.text));
     }
-    let yaml = fs::read_to_string(root.join("contracts").join(file)).map_err(|e| e.to_string())?;
+    let yaml = fs::read_to_string(root.join(path)).map_err(|e| e.to_string())?;
     let tests = falsifiers::read(&yaml)?;
     for test in &tests {
         run_test(root, test, run)?;
