@@ -1,0 +1,88 @@
+# Two plans of the agent, held against the code: one step was refused, and nothing was edited.
+schema_version = 1
+demo = "refactor-03"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", CARGO_TERM_COLOR = "never", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "start"
+kind = "run"
+type = '''make -s -f demos/refactor/03/start.mk start-03'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "source-as-it-was"
+kind = "run"
+type = '''cd start && sha256sum -c ../demos/refactor/03/after.sha256'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "plan-1-names-what-exists"
+kind = "run"
+type = '''$CHECK plan demos/refactor/03/plan-1.md start'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-refused-step"
+kind = "run"
+type = '''grep '| *yes *|' demos/refactor/03/plan-1.md > refused.txt; grep week_bug_pin_lb_not_converted_in_total_kg refused.txt | grep -i pound'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "only-one-step-refused"
+kind = "run"
+type = '''grep -c . refused.txt | grep -x 1'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "plan-2-names-what-exists"
+kind = "run"
+type = '''$CHECK plan demos/refactor/03/plan-2.md start'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "plan-2-changes-no-output"
+kind = "run"
+type = '''grep '| *yes *|' demos/refactor/03/plan-2.md'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "what-changed"
+kind = "run"
+type = '''diff demos/refactor/03/plan-1.md demos/refactor/03/plan-2.md'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "wrong-plan"
+kind = "run"
+type = '''sed 's/do_week/do_weak/' demos/refactor/03/plan-2.md > wrong.md'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "wrong-plan-is-red"
+kind = "run"
+type = '''$CHECK plan wrong.md start'''
+exit = 1
+timeout_s = 300
