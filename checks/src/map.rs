@@ -1,5 +1,4 @@
 //! A map of a source file, as an agent wrote it, held against the file itself.
-//!
 //! One table names every function: `| function | lines | called by | writes files |`. The other
 //! names risks: `| line | code | risk |`. The code must stand in that line; the risk is an opinion.
 
