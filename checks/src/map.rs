@@ -127,12 +127,8 @@ fn below<'a, 'b>(block: &'b [&'a str]) -> Option<&'b [&'a str]> {
     (line.len() == cells(head).len() && line.iter().all(|c| dashes(c))).then_some(rows)
 }
 
-/// The rows under the table head `head`, or none if there is no such table.
-///
-/// Every table in the text needs a head with a line of dashes below it, so a row that stands
-/// alone is an error. So is a second table with this head, or the same row twice.
-fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+/// The rows of each table in the text that has the head `head`.
+fn tables<'a>(lines: &[&'a str], head: &str) -> Result<Vec<Vec<&'a str>>, String> {
     let bare = |l: &&&str| l.contains("-|") && !l.starts_with('|');
     if let Some(line) = lines.iter().find(bare) {
         return Err(format!("a table without a bar at the left: {line}"));
@@ -144,9 +140,19 @@ fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
         };
         let rows = below(block).ok_or_else(|| format!("no line of dashes below: {first}"))?;
         if plain(first) == plain(head) {
-            found.push(rows);
+            found.push(rows.to_vec());
         }
     }
+    Ok(found)
+}
+
+/// The rows under the table head `head`, or none if there is no such table.
+///
+/// Every table in the text needs a head with a line of dashes below it, so a row that stands
+/// alone is an error. So is a second table with this head, or the same row twice.
+fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let found = tables(&lines, head)?;
     if found.len() > 1 {
         return Err(format!("two tables: {head}"));
     }
