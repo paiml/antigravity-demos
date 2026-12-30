@@ -108,8 +108,10 @@ impl FromStr for Date {
         if text.len() != 10 || !text.bytes().enumerate().all(shape) {
             return Err(bad());
         }
-        let number = |from: usize, to: usize| text[from..to].parse().map_err(|_| bad());
-        let (year, month, day) = (number(0, 4)?, number(5, 7)?, number(8, 10)?);
+        // The shape is right, so each of these is a digit.
+        let digits = |n: u32, b: &u8| n * 10 + u32::from(b - b'0');
+        let number = |from: usize, to: usize| text.as_bytes()[from..to].iter().fold(0, digits);
+        let (year, month, day) = (number(0, 4), number(5, 7), number(8, 10));
         let real = (1970..=2099).contains(&year)
             && (1..=12).contains(&month)
             && (1..=days_in(year, month)).contains(&day);
