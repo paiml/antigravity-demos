@@ -13,7 +13,7 @@ fn the_shell_gives_both_streams_and_the_code() {
 #[test]
 fn the_program_is_green_or_red() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("program");
-    std::fs::create_dir_all(&root).expect("folder");
+    std::fs::create_dir_all(root.join("contracts")).expect("folder");
     let check = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_check"))
             .args(args)
@@ -24,5 +24,6 @@ fn the_program_is_green_or_red() {
     let usage = check(&[]);
     assert!(!usage.status.success());
     assert!(String::from_utf8_lossy(&usage.stderr).starts_with("RED usage"));
+    assert!(!check(&["contracts"]).status.success());
     assert!(check(&["help"]).status.success());
 }
