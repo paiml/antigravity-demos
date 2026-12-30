@@ -13,6 +13,9 @@ fn a_command_gives_both_streams_and_the_code() {
     assert!(run(Path::new("."), &["sh", "-c", "kill -9 $$"]).is_err());
     let ran = run(Path::new("."), &["echo", "$HOME; true"]).expect("runs");
     assert_eq!(ran.text, "$HOME; true\n");
+    for words in [&[][..], &["-a"], &["no-such-program"]] {
+        assert!(run(Path::new("."), words).is_err());
+    }
     assert!(run(Path::new("no/such/folder"), &["true"]).is_err());
 }
 
