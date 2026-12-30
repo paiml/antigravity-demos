@@ -3,6 +3,7 @@
 pub mod contracts;
 pub mod demos;
 pub mod falsifiers;
+pub mod hooks;
 pub mod hygiene;
 pub mod map;
 pub mod plan;
