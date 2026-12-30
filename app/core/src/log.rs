@@ -1,6 +1,7 @@
 //! The whole log, and the questions one can ask it.
 
 use crate::{Date, Session};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// Sessions in the order they were logged.
@@ -14,6 +15,13 @@ pub struct Week<'a> {
     pub to: Date,
     pub sessions: Vec<&'a Session>,
     pub total_kg: f64,
+}
+
+/// What came of an import: how many sessions were added, and what is wrong with each other line.
+#[derive(Debug, PartialEq)]
+pub struct Import {
+    pub added: usize,
+    pub faults: Vec<String>,
 }
 
 impl Log {
@@ -62,6 +70,44 @@ impl Log {
             sessions,
             total_kg,
         }
+    }
+
+    /// The heaviest session of each exercise, a to z. Of two that are equal, the older one.
+    #[must_use]
+    pub fn best(&self) -> Vec<&Session> {
+        let mut best: BTreeMap<&str, &Session> = BTreeMap::new();
+        for session in self.by_date() {
+            let top = best.entry(&session.exercise).or_insert(session);
+            if session.weight.in_kg() > top.weight.in_kg() {
+                *top = session;
+            }
+        }
+        best.into_values().collect()
+    }
+
+    /// Add each good line of `date,exercise,sets,weight`; name each bad one.
+    pub fn import(&mut self, text: &str) -> Import {
+        let (before, mut faults) = (self.0.len(), Vec::new());
+        for (i, line) in text.lines().enumerate() {
+            if line.is_empty() || line == "date,exercise,sets,weight" {
+                continue;
+            }
+            match Session::from_row(line) {
+                Ok(session) => self.add(session),
+                Err(fault) => faults.push(format!("line {}: {fault}", i + 1)),
+            }
+        }
+        Import {
+            added: self.0.len() - before,
+            faults,
+        }
+    }
+
+    /// Delete every session before `date`. Gives how many were deleted and how many are left.
+    pub fn purge(&mut self, date: Date) -> (usize, usize) {
+        let before = self.0.len();
+        self.0.retain(|session| session.date >= date);
+        (before - self.0.len(), self.0.len())
     }
 }
 
