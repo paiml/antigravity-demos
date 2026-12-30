@@ -62,6 +62,11 @@ fn a_guard_that_cannot_be_read_is_red() {
         ),
         ("{ \"guard\"", "\"guard\""),
         (
+            "{ \"guard\"",
+            "{ \"guard\": { \"PreToolUse\": [] }, \"guard\"",
+        ),
+        ("\"guard\"", "\"g\\u0075ard\""),
+        (
             "\"PreToolUse\": [",
             "\"PreToolUse\": [ { \"matcher\": \"Bash\", \"hooks\": [] },",
         ),
