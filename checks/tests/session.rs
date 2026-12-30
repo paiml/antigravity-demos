@@ -161,14 +161,14 @@ fn every_wrong_call_is_red() {
 fn more_careful_settings_ask_more() {
     let review = SETTINGS.replace("proceed-in-sandbox", "request-review");
     let fault = check(RECORD, &review).expect_err("asks");
-    assert!(fault.contains("by the documents: true: echo a"), "{fault}");
+    assert!(fault.contains("by the documents: true: touch"), "{fault}");
 }
 
 #[test]
 fn the_calls_are_found_in_their_order() {
     let wanted = [
         "read_file:ran:log.csv",
-        "run_command:sandbox:../x",
+        "run_command:sandbox:../a",
         "run_command::workout purge",
     ];
     assert!(look(RECORD, SETTINGS, &wanted).is_ok());
