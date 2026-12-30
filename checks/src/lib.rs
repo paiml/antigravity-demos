@@ -2,6 +2,7 @@
 
 pub mod contracts;
 pub mod demos;
+pub mod falsifiers;
 pub mod shell;
 pub mod steps;
 

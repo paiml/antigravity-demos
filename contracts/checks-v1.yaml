@@ -27,10 +27,15 @@ falsification_tests:
     prediction: each planted fault gives an error that names it
     test: cargo test -p checks --test contracts every_other_fault_is_red -- --exact
     if_fails: The gate stays green while a contract proves nothing
+  - id: FALSIFY-CHK-003
+    rule: A list of tests in any other form than the one we read is red
+    prediction: a quote, a block, a blank line or a remark in the list gives an error
+    test: cargo test -p checks --test falsifiers every_other_form_is_red -- --exact
+    if_fails: An entry is lost and nobody sees it
 qa_gate:
   id: F-CHK-001
   name: The checks go red when they should
   description: Each planted fault is refused
-  checks: [FALSIFY-CHK-001, FALSIFY-CHK-002]
-  pass_criteria: Both falsification tests pass
+  checks: [FALSIFY-CHK-001, FALSIFY-CHK-002, FALSIFY-CHK-003]
+  pass_criteria: All three falsification tests pass
   falsification: A planted fault passes
