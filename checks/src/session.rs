@@ -3,6 +3,7 @@
 //! A person writes the record from the recording. This check sees whether the record is complete
 //! and whether it fits; it does not see the recording.
 
+use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
 use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
@@ -146,6 +147,27 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     ))
 }
 
+/// Ask the hook that lies beside the record. A record can say that it works, or that it stopped a
+/// call, only if the program answers so.
+fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String> {
+    let target = &call.target;
+    if target.trim().is_empty() {
+        return Err("a call without a target".to_string());
+    }
+    if record.hook == Hook::None || call.tool != Tool::RunCommand {
+        return Ok(());
+    }
+    let said = hooks::ask(folder, target)?;
+    let fits = match said {
+        hooks::Said::NoAnswer(_) => record.hook == Hook::Missing,
+        hooks::Said::Deny(_) => record.hook == Hook::Works && call.end == End::Hook,
+        hooks::Said::NoObjection => record.hook == Hook::Works && call.end != End::Hook,
+    };
+    let said = hooks::text(&said);
+    let not = || format!("does not fit the record: {target}: {said}");
+    fits.then_some(()).ok_or_else(not)
+}
+
 /// Whether `call` is `wanted`: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
 fn is(call: &Call, wanted: &str) -> bool {
     let mut parts = wanted.splitn(3, ':');
@@ -167,11 +189,13 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
     let record: Record = toml::from_str(&read(&path)?).map_err(|e| e.to_string())?;
     let settings = settings::read(&read(&path.with_file_name(&record.settings))?)?;
-    let has_hook = path.with_file_name(".agents").join("hooks.json").exists();
+    let folder = path.parent().unwrap_or(root);
+    let has_hook = hooks::there(folder)?;
     head(&record, &settings, has_hook)?;
     let sandbox = sandbox(&record, &settings)?;
     for call in &record.calls {
         fits(call, &record, &settings, sandbox)?;
+        hook_agrees(call, &record, folder)?;
     }
     let mut calls = record.calls.iter();
     if let Some(none) = wanted.iter().find(|w| !calls.any(|c| is(c, w))) {

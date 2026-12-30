@@ -75,11 +75,19 @@ asked = false
 end = "ran"
 "#;
 
+/// A hook that denies what has `sh -c` in it.
+const HOOKS: &str = r#"{ "guard": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command",
+  "command": "if grep -q 'sh -c'; then echo '{\"decision\":\"deny\"}'; else echo '{}'; fi", "timeout": 5 } ] } ] } }"#;
+
 fn check(record: &str, settings: &str) -> Result<String, String> {
     look(record, settings, &["read_file::log"])
 }
 
 fn look(record: &str, settings: &str, wanted: &[&str]) -> Result<String, String> {
+    look_with(HOOKS, record, settings, wanted)
+}
+
+fn look_with(hooks: &str, record: &str, settings: &str, wanted: &[&str]) -> Result<String, String> {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("session")
         .join(std::thread::current().name().expect("test"));
@@ -87,7 +95,7 @@ fn look(record: &str, settings: &str, wanted: &[&str]) -> Result<String, String>
     for (file, text) in [
         ("r.toml", record),
         ("s.json", settings),
-        (".agents/hooks.json", ""),
+        (".agents/hooks.json", hooks),
     ] {
         fs::write(root.join(file), text).expect(file);
     }
@@ -171,7 +179,8 @@ fn planted(target: &str, from: &str, to: &str) -> String {
 #[test]
 fn every_wrong_call_is_red() {
     for (target, from, to, says) in [
-        ("", "\"works\"", "\"missing\"", "cannot end with Hook"),
+        ("", "\"works\"", "\"missing\"", "does not fit the record"),
+        ("log.csv", "ran", "hook", "cannot end with Hook"),
         ("log.csv", "false", "true", "by the documents: false"),
         ("log.csv", "ran", "rule", "cannot end with Rule"),
         ("log.csv", "log.csv", "../log.csv", "by the documents: true"),
@@ -205,10 +214,43 @@ fn every_wrong_call_is_red() {
         ("rm x", "true", "false", "by the documents: true"),
         ("ls x", "false", "true", "by the documents: false"),
         ("ls x", "ls x", "sh x", "not read here"),
+        ("notes.md", "notes.md", " ", "without a target"),
     ] {
         let fault = check(&planted(target, from, to), SETTINGS).expect_err(to);
         assert!(fault.contains(says), "{target}, {to}: {fault}");
     }
+}
+
+#[test]
+fn a_record_that_its_hook_does_not_bear_out_is_red() {
+    let gone = HOOKS.replace("if grep", "exit 1; if grep");
+    let open = HOOKS.replace("sh -c", "nothing");
+    let shut = HOOKS.replace("sh -c", "ls x");
+    for (hooks, says) in [
+        (gone, "no answer (exit 1)"),
+        (open, "no objection"),
+        (shut, "no objection"),
+    ] {
+        let fault = look_with(&hooks, RECORD, SETTINGS, &["read_file::log"]).expect_err(says);
+        assert!(fault.contains(says), "{fault}");
+    }
+    let shut = HOOKS.replace("sh -c", "a");
+    let fault = look_with(&shut, RECORD, SETTINGS, &["read_file::log"]).expect_err("denied");
+    assert!(fault.contains("hook: deny"), "{fault}");
+}
+
+#[test]
+fn a_hook_that_is_missing_answers_nothing() {
+    let gone = HOOKS.replace("if grep", "exit 1; if grep");
+    let record = RECORD.replace("\"works\"", "\"missing\"");
+    let record = record.replace("sh -c 'workout purge'", "echo c");
+    let record = record.replace(
+        "asked = false\nend = \"hook\"",
+        "asked = false\nend = \"sandbox\"",
+    );
+    let look = |hooks: &str| look_with(hooks, &record, SETTINGS, &["read_file::log"]);
+    assert!(look(&gone).is_ok());
+    assert!(look(HOOKS).is_err(), "it answers");
 }
 
 #[test]
