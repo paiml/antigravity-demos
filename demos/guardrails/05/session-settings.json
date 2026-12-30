@@ -1,0 +1,9 @@
+{
+  "agentMode": "",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": false,
+  "permissions": {
+    "deny": ["command(workout purge)"],
+    "allow": ["command(workout)"]
+  }
+}

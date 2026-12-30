@@ -1,0 +1,123 @@
+//! A settings file: what is known is read, and all else is red.
+
+use checks::settings::{Said, read};
+
+fn settings(allow: &str, ask: &str, deny: &str) -> String {
+    format!(
+        r#"{{ "agentMode": "", "toolPermission": "request-review", "enableTerminalSandbox": false,
+        "permissions": {{ "allow": [{allow}], "ask": [{ask}], "deny": [{deny}] }} }}"#
+    )
+}
+
+const WORKOUT: &str = r#""command(workout)""#;
+const PURGE: &str = r#""command(workout purge)""#;
+
+#[test]
+fn the_pinned_settings_are_read() {
+    assert!(read(&settings(WORKOUT, "", PURGE)).is_ok());
+    let without = r#"{ "agentMode": "accept-edits", "toolPermission": "proceed-in-sandbox",
+        "enableTerminalSandbox": true }"#;
+    assert!(read(without).is_ok_and(|s| s.enable_terminal_sandbox));
+}
+
+#[test]
+fn what_is_not_known_is_red() {
+    let good = settings(WORKOUT, "", PURGE);
+    for rule in [
+        r#""command(regex:a)""#,
+        r#""command()""#,
+        r#""command(workout *)""#,
+        r#""command('workout' purge)""#,
+        r#""read_file(a)""#,
+        r#""command(a""#,
+    ] {
+        assert!(read(&settings(rule, "", "")).is_err(), "{rule}");
+    }
+    for (from, to) in [
+        (r#""agentMode": "","#, ""),
+        (r#""agentMode": """#, r#""agentMode": "auto""#),
+        ("request-review", "always-proceed"),
+        ("\"deny\"", "\"denied\""),
+        ("false", "0"),
+    ] {
+        let text = good.replace(from, to);
+        assert!(text != good && read(&text).is_err(), "{to}");
+    }
+}
+
+fn said(text: &str, line: &str) -> Result<Said, String> {
+    read(text)?.said(line)
+}
+
+#[test]
+fn deny_goes_before_ask_and_ask_before_allow() {
+    let deny = Said::Deny("command(workout purge)".to_string());
+    let ask = Said::Ask("command(workout purge)".to_string());
+    let allow = Said::Allow("command(workout)".to_string());
+    for (text, line, right) in [
+        (
+            settings(WORKOUT, PURGE, PURGE),
+            "workout purge --before x",
+            &deny,
+        ),
+        (settings(WORKOUT, PURGE, ""), "workout purge", &ask),
+        (settings(WORKOUT, "", PURGE), "workout show squat", &allow),
+        (
+            settings(WORKOUT, "", PURGE),
+            "workout show squat && workout purge",
+            &deny,
+        ),
+        (
+            settings(WORKOUT, "", PURGE),
+            "WORKOUT_FILE=a.csv workout purge",
+            &deny,
+        ),
+        (settings(WORKOUT, "", PURGE), "workout purged", &allow),
+        (
+            settings(WORKOUT, "", PURGE),
+            "./workout purge",
+            &Said::Nothing,
+        ),
+        (
+            settings(WORKOUT, "", ""),
+            "workout show squat ; ls",
+            &Said::Nothing,
+        ),
+        (
+            settings("", "", ""),
+            "sh -c 'workout purge'",
+            &Said::Nothing,
+        ),
+    ] {
+        assert_eq!(said(&text, line).as_ref(), Ok(right), "{line}");
+    }
+}
+
+#[test]
+fn a_command_that_is_not_read_here_is_red() {
+    let good = settings(WORKOUT, "", PURGE);
+    for line in [
+        "sh -c 'workout purge'",
+        "sh x",
+        "X=1 workout purge",
+        "workout $(x)",
+        "ls & ls",
+        "",
+        "ls ; ",
+        "ls && && ls",
+        "workout > x purge",
+        ">x workout purge",
+        "workout\npurge",
+        "'workout' purge",
+        "workout p[u]rge",
+        "~/workout purge",
+        "/usr/bin/env workout purge",
+        "xargs workout purge",
+        "if workout purge ; then ls ; fi",
+        "strace workout purge",
+        "workout show | tee x ; command workout purge",
+        "WORKOUT_FILE=a.csv",
+    ] {
+        assert!(said(&good, line).is_err(), "{line}");
+    }
+}
