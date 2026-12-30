@@ -1,6 +1,7 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
 pub mod contracts;
+pub mod falsifiers;
 pub mod shell;
 pub mod steps;
 
