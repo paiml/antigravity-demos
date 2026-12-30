@@ -31,7 +31,7 @@ fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     git.args(["checkout-index", "--all"])
         .arg(format!("--prefix=target/demos/{name}/"))
         .current_dir(root);
-    match collect(&mut git)? {
+    match collect(git)? {
         Ran { code: 0, .. } => Ok(to),
         ran => Err(ran.text),
     }
@@ -45,7 +45,7 @@ fn step(copy: &Path, place: &Environment, step: &Step) -> Result<String, String>
         .args(["sh", "-c", &format!("exec 2>&1\n{}", step.line)])
         .envs(&place.env)
         .current_dir(copy.join(&place.workdir));
-    let ran = collect(&mut command)?;
+    let ran = collect(command)?;
     if ran.code != step.exit {
         return Err(format!("step {}: exit {}\n{}", step.id, ran.code, ran.text));
     }
