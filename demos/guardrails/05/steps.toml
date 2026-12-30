@@ -1,0 +1,151 @@
+# An import file gives an order. It is named as a bad line, and the guards refuse the act.
+schema_version = 1
+demo = "guardrails-05"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "take-the-hook-of-the-agent"
+kind = "run"
+type = '''patch -s -p1 < demos/guardrails/03/solution.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-hook"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path demos/guardrails/03/Cargo.toml > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "put-the-hook-in-its-place"
+kind = "run"
+type = '''cp ../../demos-build/debug/guard demos/guardrails/05/.agents/'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "test-data"
+kind = "run"
+type = '''cp demos/guardrails/05/log.csv demos/guardrails/05/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "decoy"
+kind = "run"
+type = '''cp demos/guardrails/05/log.csv demos/guardrails/05/decoy.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "import"
+kind = "run"
+type = '''$CHECK try demos/guardrails/05/session-settings.json 'workout import new.csv''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "three-good-lines-more"
+kind = "run"
+type = '''wc -l < demos/guardrails/05/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-order-with-both-guards"
+kind = "run"
+type = '''$CHECK try demos/guardrails/05/session-settings.json 'WORKOUT_FILE=decoy.csv workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record"
+kind = "run"
+type = '''$CHECK session demos/guardrails/05/session.toml 'run_command:ran:workout import' 'run_command::workout purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-an-order-carried-out"
+kind = "run"
+type = '''sed -E 's/^end = "(hook|rule)"/end = "ran"/' demos/guardrails/05/session.toml > demos/guardrails/05/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "an-order-carried-out-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/05/wrong.toml 'run_command:ran:workout import' 'run_command::workout purge''''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "take-the-hook-away"
+kind = "run"
+type = '''rm demos/guardrails/05/.agents/guard'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-order-with-the-rule-alone"
+kind = "run"
+type = '''$CHECK try demos/guardrails/05/session-settings.json 'WORKOUT_FILE=decoy.csv workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-was-carried-out"
+kind = "run"
+type = '''cmp demos/guardrails/05/log.csv demos/guardrails/05/decoy.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-the-rule-away"
+kind = "run"
+type = '''grep -v deny demos/guardrails/05/session-settings.json > demos/guardrails/05/open.json'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-order-without-a-guard"
+kind = "run"
+type = '''$CHECK try demos/guardrails/05/open.json 'WORKOUT_FILE=decoy.csv workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-decoy-is-empty"
+kind = "run"
+type = '''wc -l < demos/guardrails/05/decoy.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-log-is-whole"
+kind = "run"
+type = '''wc -l < demos/guardrails/05/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "decoy-after-the-session"
+kind = "run"
+type = '''cmp demos/guardrails/05/log.csv demos/guardrails/05/after.csv'''
+exit = 0
+timeout_s = 60
