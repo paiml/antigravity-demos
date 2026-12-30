@@ -13,8 +13,8 @@ pub mod steps;
 
 use std::path::Path;
 
-const USAGE: &str =
-    "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder>";
+const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
+    | hook <folder> <command>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -23,6 +23,16 @@ fn whole(root: &Path, name: &str) -> Result<String, String> {
         "demos" => demos::check(root),
         "hygiene" => hygiene::check(root),
         "help" => Ok(USAGE.to_string()),
+        _ => Err(USAGE.to_string()),
+    }
+}
+
+/// What one guard of a workspace says to a command.
+fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
+    match args {
+        ["hook", folder, line] => {
+            hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
+        }
         _ => Err(USAGE.to_string()),
     }
 }
@@ -36,6 +46,6 @@ pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
         [name] => whole(root, name),
         ["map", map, source] => map::check(root, map, source),
         ["plan", plan, folder] => plan::check(root, plan, folder),
-        _ => Err(USAGE.to_string()),
+        _ => guard(root, args),
     }
 }

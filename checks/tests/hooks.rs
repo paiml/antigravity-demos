@@ -1,6 +1,66 @@
-//! A hook that denies is heard. One that gives no answer is not taken for a guard.
+//! A hook that denies is heard. One that gives no answer, or cannot be read, is not taken for a guard.
 
 use checks::hooks::{read, text};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const HOOKS: &str = r#"{ "guard": { "PreToolUse": [ { "matcher": "run_command", "hooks":
+  [ { "type": "command", "command": "./guard", "timeout": 1 } ] } ] } }"#;
+
+/// A workspace with this `hooks.json`.
+fn folder(name: &str, hooks: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("hooks-{name}"));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join(".agents")).expect("folder");
+    fs::write(root.join(".agents/hooks.json"), hooks).expect("hooks");
+    root
+}
+
+fn ask(root: &Path) -> Result<String, String> {
+    checks::run(root, &["hook", ".", "echo a"])
+}
+
+#[test]
+fn a_hook_reads_the_command_and_answers() {
+    let deny = "grep -q 'CommandLine.:.echo a' && echo '{\\\"decision\\\":\\\"deny\\\",\\\"reason\\\":\\\"no\\\"}'";
+    for (program, right) in [(deny, "hook: deny, no"), ("echo {}", "hook: no objection")] {
+        let root = folder("answers", &HOOKS.replace("./guard", program));
+        assert_eq!(ask(&root), Ok(right.to_string()));
+    }
+}
+
+#[test]
+fn a_hook_without_an_answer_stops_nothing() {
+    for (program, why) in [
+        ("./guard", "exit 127"),
+        ("sleep 5", "exit 124"),
+        ("kill -9 $PPID", "a signal"),
+    ] {
+        let root = folder("open", &HOOKS.replace("./guard", program));
+        let right = format!("hook: no answer ({why}), so the call goes on");
+        assert_eq!(ask(&root), Ok(right));
+    }
+}
+
+#[test]
+fn a_guard_that_cannot_be_read_is_red() {
+    for (from, to) in [
+        ("PreToolUse", "PreToolUsed"),
+        ("run_command", "Bash"),
+        ("\"type\": \"command\"", "\"type\": \"program\""),
+        ("\"timeout\": 1", "\"timeout\": 0"),
+        (
+            "} ] } ] }",
+            "}, { \"type\": \"command\", \"command\": \"x\", \"timeout\": 1 } ] } ] }",
+        ),
+        ("{ \"guard\"", "\"guard\""),
+    ] {
+        let hooks = HOOKS.replace(from, to);
+        assert!(hooks != HOOKS, "{from}");
+        assert!(ask(&folder("broken", &hooks)).is_err(), "{to}");
+    }
+    assert!(ask(Path::new("nowhere")).is_err());
+}
 
 #[test]
 fn only_a_known_answer_with_exit_0_counts() {
