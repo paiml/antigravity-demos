@@ -76,7 +76,7 @@ test log_date_validation_errors ... FAILED
 test purge_arg_date_and_file_errors ... FAILED
 test week_arg_date_and_file_errors ... FAILED
 [exit 0]
-$ git -C start checkout -q -- core
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
 [exit 0]
 $ sed -i.was 's/^pub fn monday(.*{$/& let date = "2020-01-01";/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn monday(' start/core/src
 pub fn monday(date: &str) -> String { let date = "2020-01-01";
@@ -90,7 +90,7 @@ test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
 test end_to_end_user_workflow ... FAILED
 test show_text_and_json_sorting_week_borders_and_units ... FAILED
 [exit 0]
-$ git -C start checkout -q -- core
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
 [exit 0]
 $ sed -i.was 's/^pub fn week(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn week(' start/core/src
 pub fn week(sessions: &[Session], date: &str) -> Week { let sessions = &sessions[sessions.len().min(1)..];
@@ -104,7 +104,10 @@ test end_to_end_user_workflow ... FAILED
 test week_borders_first_and_last_day_text_and_json ... FAILED
 test week_bug_pin_lb_not_converted_in_total_kg ... FAILED
 [exit 0]
-$ git -C start checkout -q -- core
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
+[exit 0]
+$ WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved'
+4 sessions, 9302.5 kg moved
 [exit 0]
 $ sed -i.was 's/^pub fn best(.*{$/& let sessions = \&sessions[sessions.len().min(1)..];/' start/core/src/*.rs && grep -rh --include='*.rs' '^pub fn best(' start/core/src
 pub fn best(sessions: &[Session]) -> Vec<Session> { let sessions = &sessions[sessions.len().min(1)..];
@@ -115,12 +118,9 @@ $ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > p
 $ sort pins.log | grep '^test .* FAILED$'
 test data_file_quirk_negative_numbers_accepted_by_reader ... FAILED
 [exit 0]
-$ git -C start checkout -q -- core
+$ git -C start checkout -q -- core && rm start/core/src/*.rs.was
 [exit 0]
-$ WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved'
-4 sessions, 9302.5 kg moved
-[exit 0]
-$ make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt; diff old.txt new.txt
+$ make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt && diff old.txt new.txt
 [exit 0]
 $ make -s -f demos/refactor/04/start.mk answers-04 IN=. TOOL=workout 2> run.log | tee app.txt
 week 2020-01-06 to 2020-01-12
