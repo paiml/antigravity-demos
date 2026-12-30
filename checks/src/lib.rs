@@ -1,15 +1,20 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod contracts;
+pub mod falsifiers;
 pub mod shell;
 
-const USAGE: &str = "usage: check help";
+use std::path::Path;
 
-/// Run the check that `args` names. The text is what to print.
+const USAGE: &str = "usage: check contracts";
+
+/// Run the check that `args` names, in the repository at `root`. The text is what to print.
 ///
 /// # Errors
 /// The reason why the check is red.
-pub fn run(args: &[&str]) -> Result<String, String> {
+pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
+        ["contracts"] => contracts::check(root, &shell::run),
         ["help"] => Ok(USAGE.to_string()),
         _ => Err(USAGE.to_string()),
     }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["checks"]
+members = ["app/core", "checks"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,3 +16,9 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 unwrap_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
