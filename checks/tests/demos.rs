@@ -1,4 +1,3 @@
-use checks::demos::check;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -25,6 +24,10 @@ fn repo(name: &str, step: &str, out: &str) -> PathBuf {
     root
 }
 
+fn check(root: &Path) -> Result<String, String> {
+    checks::run(root, &["demos"])
+}
+
 fn git(root: &Path, args: &[&str]) {
     let done = Command::new("git").args(args).current_dir(root).status();
     assert!(done.expect("git").success());
@@ -39,6 +42,19 @@ fn a_demo_that_prints_its_commands_out_passes() {
 }
 
 #[test]
+fn a_step_sees_the_copy_and_nothing_else() {
+    // `cargo test` sets this name, so it is there to leak.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    let step = "echo [$CARGO_MANIFEST_DIR]; git rm -q --cached note; rm note; exit 3";
+    let root = repo("alone", step, &format!("$ {step}\n[]\n[exit 3]\n"));
+    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
+    git(&root, &["ls-files", "--error-unmatch", "note"]);
+    let step = "cat note; echo x > demos/part/01/commands.out; exit 3";
+    let root = repo("writes", step, &format!("$ {step}\nhello\n[exit 3]\n"));
+    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
+}
+
+#[test]
 fn every_fault_is_red() {
     let red = |root: &Path, says: &str| {
         let fault = check(root).expect_err(says);
@@ -47,6 +63,16 @@ fn every_fault_is_red() {
     red(&repo("other", STEP, "$ x\n"), "commands.out is not");
     red(&repo("exit", "true", OUT), "step a: exit 0");
     red(&repo("slow", "sleep 9", OUT), "step a: exit 124");
+    let root = repo("disk", STEP, "$ x\n");
+    fs::write(root.join("demos/part/01/commands.out"), OUT).expect("out");
+    red(&root, "commands.out is not");
+    fs::create_dir(root.join("demos/empty")).expect("folder");
+    red(&root, "empty: no demo");
+    fs::rename(root.join("demos/empty"), root.join("demos/a-b")).expect("moved");
+    red(&root, "a-b: not a folder");
+    fs::remove_dir(root.join("demos/a-b")).expect("removed");
+    std::os::unix::fs::symlink("part", root.join("demos/link")).expect("link");
+    red(&root, "link: not a folder");
     let root = repo("unstaged", STEP, OUT);
     git(&root, &["rm", "-q", "--cached", "note"]);
     red(&root, "commands.out is not");

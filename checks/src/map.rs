@@ -14,11 +14,16 @@ struct Function<'a> {
 }
 
 /// The functions of a file in the layout of rustfmt: they begin and end at the left border.
-fn functions(source: &str) -> Vec<Function<'_>> {
+/// A function in another form is an error, so none is left out without a word.
+fn functions(source: &str) -> Result<Vec<Function<'_>>, String> {
     let mut found: Vec<Function> = Vec::new();
     let mut inside = false;
     for (i, line) in source.lines().enumerate() {
         let name = line.strip_prefix("fn ").and_then(|l| l.split('(').next());
+        let whole = name.is_some_and(|n| n.chars().all(is_name)) && !line.ends_with('}');
+        if format!(" {}", line.trim_start()).contains(" fn ") && (inside || !whole) {
+            return Err(format!("line {}: a function that is not read here", i + 1));
+        }
         if let Some(name) = name {
             inside = true;
             let body = Vec::new();
@@ -33,19 +38,41 @@ fn functions(source: &str) -> Vec<Function<'_>> {
             inside = line != "}";
         }
     }
-    found
+    Ok(found)
 }
+
+/// What the name of a function is made of.
+fn is_name(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// Whether `line` calls `name`: the whole name, with a bracket behind it.
+fn calls(line: &str, name: &str) -> bool {
+    let whole = |at: usize| !line[..at].ends_with(is_name);
+    line.match_indices(&format!("{name}("))
+        .any(|(at, _)| whole(at))
+}
+
+/// What changes files, in the words of the standard library.
+const WRITES: [&str; 6] = [
+    "fs::write(",
+    "fs::remove_",
+    "fs::rename(",
+    "fs::copy(",
+    "File::create",
+    "OpenOptions",
+];
 
 /// The row that is right for `function`.
 fn row(function: &Function, all: &[Function]) -> String {
-    let call = format!(" {}(", function.name);
-    let calls = |f: &&Function| f.body.iter().skip(1).any(|l| l.contains(&call));
-    let mut callers: Vec<&str> = all.iter().filter(calls).map(|f| f.name).collect();
+    let caller = |f: &&Function| f.body.iter().skip(1).any(|l| calls(l, function.name));
+    let mut callers: Vec<&str> = all.iter().filter(caller).map(|f| f.name).collect();
     if callers.is_empty() {
         callers.push("-");
     }
     let callers = callers.join(", ");
-    let writes = ["no", "yes"][usize::from(function.body.iter().any(|l| l.contains("fs::write(")))];
+    let changes = |l: &&str| WRITES.iter().any(|w| l.contains(w));
+    let writes = ["no", "yes"][usize::from(function.body.iter().any(changes))];
     let last = function.first + function.body.len() - 1;
     format!(
         "{} | {}-{last} | {callers} | {writes}",
@@ -53,42 +80,58 @@ fn row(function: &Function, all: &[Function]) -> String {
     )
 }
 
-/// The rows under the table head `head`, without the outer bars and the marks for code.
-fn table(map: &str, head: &str) -> BTreeSet<String> {
-    let rows = map
-        .lines()
-        .map(str::trim)
-        .skip_while(|l| *l != head)
-        .skip(2);
-    let plain = |l: &str| {
-        let cells = l.trim_matches('|').replace('`', "");
-        cells
-            .split('|')
-            .map(str::trim)
-            .collect::<Vec<_>>()
-            .join(" | ")
-    };
-    rows.take_while(|l| l.starts_with('|')).map(plain).collect()
+/// One row, without the outer bars and the marks for code.
+fn plain(row: &str) -> String {
+    let cells = row.trim_matches('|').replace('`', "");
+    let cells: Vec<&str> = cells.split('|').map(str::trim).collect();
+    cells.join(" | ")
 }
 
-/// Whether the code of a risk stands in the line it names.
+/// The rows under the table head `head`, or none if there is no such table.
+///
+/// Every table in the text needs a head with a line of dashes below it, so a row that stands
+/// alone is an error. So is a second table with this head, or the same row twice.
+fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let mut found = Vec::new();
+    for block in lines.split(|l| !l.starts_with('|')) {
+        let [first, rest @ ..] = block else { continue };
+        let line = rest.first().filter(|l| l.contains("--"));
+        if !line.is_some_and(|l| l.chars().all(|c| "|-: ".contains(c))) {
+            return Err(format!("no line of dashes below: {first}"));
+        }
+        if *first == head {
+            found.push(&rest[1..]);
+        }
+    }
+    if found.len() > 1 {
+        return Err(format!("two tables: {head}"));
+    }
+    let mut rows = BTreeSet::new();
+    match found.concat().iter().find(|r| !rows.insert(plain(r))) {
+        Some(row) => Err(format!("twice: {row}")),
+        None => Ok(rows),
+    }
+}
+
+/// Whether the code of a risk stands in the line it names, and the risk is told.
 fn stands(risk: &str, source: &str) -> bool {
-    let plain = |text: &str| {
-        text.replace('|', " ")
-            .split_whitespace()
-            .collect::<String>()
+    let bare = |text: &str| {
+        let text = text.replace("\\|", "|"); // a bar in a table can be written so
+        text.split_whitespace().collect::<String>()
     };
     let Some((line, rest)) = risk.split_once(" | ") else {
         return false;
     };
-    let Some((code, _)) = rest.rsplit_once(" | ") else {
+    let Some((code, told)) = rest.rsplit_once(" | ") else {
         return false;
     };
     let line = line
         .parse::<usize>()
         .ok()
         .and_then(|n| source.lines().nth(n.checked_sub(1)?));
-    !plain(code).is_empty() && line.is_some_and(|l| plain(l).contains(&plain(code)))
+    let full = !bare(code).is_empty() && !told.is_empty();
+    full && line.is_some_and(|l| bare(l).contains(&bare(code)))
 }
 
 /// Hold the map in the file `map` against the file `source`.
@@ -98,15 +141,15 @@ fn stands(risk: &str, source: &str) -> bool {
 pub fn check(root: &Path, map: &str, source: &str) -> Result<String, String> {
     let read = |file: &str| fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"));
     let (map, source) = (read(map)?, read(source)?);
-    let all = functions(&source);
+    let all = functions(&source)?;
     let right: BTreeSet<String> = all.iter().map(|f| row(f, &all)).collect();
-    let said = table(&map, "| function | lines | called by | writes files |");
+    let said = table(&map, "| function | lines | called by | writes files |")?;
     for (rows, others, wrong) in [(&right, &said, "map"), (&said, &right, "source")] {
         if let Some(row) = rows.difference(others).next() {
             return Err(format!("not in the {wrong}: {row}"));
         }
     }
-    let risks = table(&map, "| line | code | risk |");
+    let risks = table(&map, "| line | code | risk |")?;
     if let Some(risk) = risks.iter().find(|r| !stands(r, &source)) {
         return Err(format!("not in that line: {risk}"));
     }
