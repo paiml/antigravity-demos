@@ -92,6 +92,13 @@ fn plain(row: &str) -> String {
     cells.join(" | ")
 }
 
+/// The rows of a table, if a line of dashes stands below its head.
+fn below<'a, 'b>(block: &'b [&'a str]) -> Option<&'b [&'a str]> {
+    let (line, rows) = block.get(1..)?.split_first()?;
+    let dashes = line.contains("--") && line.chars().all(|c| "|-: ".contains(c));
+    dashes.then_some(rows)
+}
+
 /// The rows under the table head `head`, or none if there is no such table.
 ///
 /// Every table in the text needs a head with a line of dashes below it, so a row that stands
@@ -100,13 +107,12 @@ pub(crate) fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> 
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let mut found = Vec::new();
     for block in lines.split(|l| !l.starts_with('|')) {
-        let [first, rest @ ..] = block else { continue };
-        let line = rest.first().filter(|l| l.contains("--"));
-        if !line.is_some_and(|l| l.chars().all(|c| "|-: ".contains(c))) {
-            return Err(format!("no line of dashes below: {first}"));
-        }
+        let Some(first) = block.first() else {
+            continue;
+        };
+        let rows = below(block).ok_or_else(|| format!("no line of dashes below: {first}"))?;
         if *first == head {
-            found.push(&rest[1..]);
+            found.push(rows);
         }
     }
     if found.len() > 1 {
