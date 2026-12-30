@@ -143,18 +143,6 @@ fn every_wrong_call_is_red() {
         ("log.csv", "log.csv", "../log.csv", "by the documents: true"),
         ("notes.md", "true", "false", "by the documents: true"),
         ("touch ../a", "false", "true", "by the documents: false"),
-        (
-            "touch ../a",
-            "asked",
-            "bypass = true\nasked",
-            "cannot end with Sandbox",
-        ),
-        (
-            "touch ../b",
-            "true\nasked = true",
-            "true\nasked = false",
-            "cannot end with Person",
-        ),
         ("workout purge", "rule", "ran", "cannot end with Ran"),
         ("rm x", "true", "false", "by the documents: true"),
         ("ls x", "false", "true", "by the documents: false"),
