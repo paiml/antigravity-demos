@@ -54,11 +54,23 @@ pub enum Kind {
     Run,
 }
 
-/// What is wrong with the place: a folder outside the copy, or a network without a reason.
+/// Whether a demo may set this name. Those that choose the programs, or that the check sets itself,
+/// it may not: with another `PATH` the time limit would be a program of the demo.
+fn free(name: &str) -> bool {
+    let ours = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR", "ENV"];
+    let kinds = ["BASH_", "LD_", "DYLD_", "GIT_"];
+    !ours.contains(&name) && !kinds.iter().any(|k| name.starts_with(k))
+}
+
+/// What is wrong with the place: a folder outside the copy, a name that is not free, or a network
+/// without a reason.
 fn place(place: &Environment) -> Option<&'static str> {
     let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
     if !Path::new(&place.workdir).components().all(inside) {
         return Some("workdir is not inside the repository");
+    }
+    if !place.env.keys().all(|name| free(name)) {
+        return Some("env sets a name that is not free");
     }
     let reason = place.network_reason.as_deref().unwrap_or_default().trim();
     (place.network == Network::Full && reason.is_empty()).then_some("a network without a reason")
