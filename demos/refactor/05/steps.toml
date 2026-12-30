@@ -1,0 +1,158 @@
+# One fix after the refactoring: pounds count as pounds, and no other pinned answer changes.
+schema_version = 1
+demo = "refactor-05"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CARGO_TERM_COLOR = "never", LC_ALL = "C" }
+
+[[step]]
+id = "start"
+kind = "run"
+type = '''make -s -f demos/refactor/05/start.mk start-05'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "wrong-total"
+kind = "run"
+type = '''WORKOUT_FILE=demos/refactor/05/two-sets.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-02 2> run.log | grep ' 200.0 kg moved''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "take-the-new-test"
+kind = "run"
+type = '''git -C start apply --include=legacy/tests/pounds.rs ../demos/refactor/05/fix.patch'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "new-test-wants-the-right-total"
+kind = "run"
+type = '''grep -n '145\.4' start/legacy/tests/pounds.rs'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "new-test-before-the-fix"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pounds > pounds.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "new-test-is-red"
+kind = "run"
+type = '''sort pounds.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "take-the-fix"
+kind = "run"
+type = '''git -C start apply --exclude='*/tests/*' ../demos/refactor/05/fix.patch'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "new-test-after-the-fix"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pounds > pounds.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "new-test-is-green"
+kind = "run"
+type = '''sort pounds.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "old-pins-on-the-fix"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "the-pin-of-the-bug-is-red"
+kind = "run"
+type = '''sort pins.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "take-the-new-pins"
+kind = "run"
+type = '''git -C start apply --exclude=legacy/tests/pounds.rs --include='*/tests/*' ../demos/refactor/05/fix.patch'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "everything"
+kind = "run"
+type = '''cargo test --locked --manifest-path start/Cargo.toml --workspace > all.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "everything-is-green"
+kind = "run"
+type = '''sort all.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "right-total"
+kind = "run"
+type = '''WORKOUT_FILE=demos/refactor/05/two-sets.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-02 2> run.log | grep ' 145.4 kg moved''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "right-total-of-the-sample"
+kind = "run"
+type = '''WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 7532.1 kg moved''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "what-changed-in-the-pins"
+kind = "run"
+type = '''diff demos/refactor/02/pins.rs start/legacy/tests/pins.rs'''
+exit = 1
+timeout_s = 10
+
+[[step]]
+id = "old-pins-without-totals"
+kind = "run"
+type = '''sed -E -e '/^ *\/\//d' -e 's/[0-9.]+ kg moved/N kg moved/g' -e 's/(total_kg[^0-9]*)[0-9.]+/\1N/g' demos/refactor/02/pins.rs > old.txt'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "new-pins-without-totals"
+kind = "run"
+type = '''sed -E -e '/^ *\/\//d' -e 's/[0-9.]+ kg moved/N kg moved/g' -e 's/(total_kg[^0-9]*)[0-9.]+/\1N/g' start/legacy/tests/pins.rs > new.txt'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "nothing-else-changed"
+kind = "run"
+type = '''diff old.txt new.txt'''
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "the-factor-stands-once"
+kind = "run"
+type = '''grep -rhE '0\.4535|2\.2046' start/core/src start/legacy/src | grep -c . | grep -x 1'''
+exit = 0
+timeout_s = 10

@@ -1,0 +1,166 @@
+diff --git a/core/src/week.rs b/core/src/week.rs
+index e6442b6..7172b6f 100644
+--- a/core/src/week.rs
++++ b/core/src/week.rs
+@@ -68,8 +68,7 @@ pub fn week_span(date: &str) -> (String, String) {
+ }
+ 
+ /// The week containing `date`, with sessions stably sorted by date and `total_kg`
+-/// summing raw `weight.number * sets * reps` (intentionally preserving legacy behavior
+-/// where pounds are added without converting to kilograms).
++/// summing `weight.in_kg() * sets * reps`.
+ pub fn week(sessions: &[Session], date: &str) -> Week {
+     let (from, to) = week_span(date);
+     let mut in_week: Vec<Session> = sessions
+@@ -79,7 +78,7 @@ pub fn week(sessions: &[Session], date: &str) -> Week {
+         .collect();
+     crate::session::sort_by_date(&mut in_week);
+     let total_kg: f64 = in_week.iter().fold(0.0, |acc, s| {
+-        acc + s.weight.number * f64::from(s.sets) * f64::from(s.reps)
++        acc + s.weight.in_kg() * f64::from(s.sets) * f64::from(s.reps)
+     });
+     Week {
+         from,
+diff --git a/legacy/tests/pins.rs b/legacy/tests/pins.rs
+index bab0713..1263ac2 100644
+--- a/legacy/tests/pins.rs
++++ b/legacy/tests/pins.rs
+@@ -877,7 +877,7 @@ fn week_bug_pin_lb_not_converted_in_total_kg() {
+         "\
+ week 2025-01-06 to 2025-01-12
+   2025-01-06  bench  5x5  175 lb
+-1 sessions, 4375.0 kg moved
++1 sessions, 1984.5 kg moved
+ ",
+         "",
+     );
+@@ -886,7 +886,7 @@ week 2025-01-06 to 2025-01-12
+         0,
+         "{\"from\":\"2025-01-06\",\"to\":\"2025-01-12\",\"sessions\":[\
+ {\"date\":\"2025-01-06\",\"exercise\":\"bench\",\"sets\":5,\"reps\":5,\"weight\":175,\"unit\":\"lb\"}\
+-],\"count\":1,\"total_kg\":4375.0}\n",
++],\"count\":1,\"total_kg\":1984.5}\n",
+         "",
+     );
+ 
+@@ -904,7 +904,7 @@ week 2025-01-06 to 2025-01-12
+ week 2025-01-06 to 2025-01-12
+   2025-01-06  squat  5x5  80 kg
+   2025-01-08  bench  5x5  175 lb
+-2 sessions, 6375.0 kg moved
++2 sessions, 3984.5 kg moved
+ ",
+         "",
+     );
+@@ -1531,7 +1531,7 @@ week of 2025-01-06
+ week 2025-01-06 to 2025-01-12
+   2025-01-06  squat  5x5  80 kg
+   2025-01-12  squat  3x5  220 lb
+-2 sessions, 5300.0 kg moved
++2 sessions, 3496.9 kg moved
+ ",
+         "",
+     );
+diff --git a/legacy/tests/pounds.rs b/legacy/tests/pounds.rs
+new file mode 100644
+index 0000000..5c8e8c8
+--- /dev/null
++++ b/legacy/tests/pounds.rs
+@@ -0,0 +1,97 @@
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++const BIN: &str = env!("CARGO_BIN_EXE_workout-old");
++
++struct TempDir(PathBuf);
++
++impl TempDir {
++    fn new(label: &str) -> Self {
++        let path = std::env::temp_dir().join(format!(
++            "workout_old_pounds_{}_{}",
++            std::process::id(),
++            label
++        ));
++        fs::create_dir_all(&path).expect("create temp dir");
++        Self(path)
++    }
++
++    fn file(&self, name: &str) -> PathBuf {
++        self.0.join(name)
++    }
++}
++
++impl Drop for TempDir {
++    fn drop(&mut self) {
++        let _ = fs::remove_dir_all(&self.0);
++    }
++}
++
++fn run(workout_file: &Path, args: &[&str]) -> String {
++    let out = Command::new(BIN)
++        .args(args)
++        .env("WORKOUT_FILE", workout_file)
++        .output()
++        .expect("run workout-old");
++    assert!(
++        out.status.success(),
++        "command {:?} failed: {}",
++        args,
++        String::from_utf8_lossy(&out.stderr)
++    );
++    String::from_utf8(out.stdout).expect("utf-8 stdout")
++}
++
++#[test]
++fn week_total_converts_pounds_to_kilos() {
++    let dir = TempDir::new("week_total");
++    let wf = dir.file("workouts.csv");
++
++    run(
++        &wf,
++        &[
++            "log",
++            "squat",
++            "--sets",
++            "1x1",
++            "--kg",
++            "100",
++            "--on",
++            "2025-01-06",
++        ],
++    );
++    run(
++        &wf,
++        &[
++            "log",
++            "bench",
++            "--sets",
++            "1x1",
++            "--lb",
++            "100",
++            "--on",
++            "2025-01-08",
++        ],
++    );
++
++    let text = run(&wf, &["week", "--of", "2025-01-06"]);
++    assert_eq!(
++        text,
++        "\
++week 2025-01-06 to 2025-01-12
++  2025-01-06  squat  1x1  100 kg
++  2025-01-08  bench  1x1  100 lb
++2 sessions, 145.4 kg moved
++"
++    );
++
++    let json = run(&wf, &["week", "--of", "2025-01-06", "--json"]);
++    assert_eq!(
++        json,
++        "{\"from\":\"2025-01-06\",\"to\":\"2025-01-12\",\"sessions\":[\
++{\"date\":\"2025-01-06\",\"exercise\":\"squat\",\"sets\":1,\"reps\":1,\"weight\":100,\"unit\":\"kg\"},\
++{\"date\":\"2025-01-08\",\"exercise\":\"bench\",\"sets\":1,\"reps\":1,\"weight\":100,\"unit\":\"lb\"}\
++],\"count\":2,\"total_kg\":145.4}\n"
++    );
++}

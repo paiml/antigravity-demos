@@ -1,0 +1,97 @@
+$ make -s -f demos/refactor/05/start.mk start-05
+[exit 0]
+$ WORKOUT_FILE=demos/refactor/05/two-sets.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-02 2> run.log | grep ' 200.0 kg moved'
+2 sessions, 200.0 kg moved
+[exit 0]
+$ git -C start apply --include=legacy/tests/pounds.rs ../demos/refactor/05/fix.patch
+[exit 0]
+$ grep -n '145\.4' start/legacy/tests/pounds.rs
+85:2 sessions, 145.4 kg moved
+95:],\"count\":2,\"total_kg\":145.4}\n"
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pounds > pounds.log 2>&1
+[exit 101]
+$ sort pounds.log | grep '^test .* FAILED$'
+test week_total_converts_pounds_to_kilos ... FAILED
+[exit 0]
+$ git -C start apply --exclude='*/tests/*' ../demos/refactor/05/fix.patch
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pounds > pounds.log 2>&1
+[exit 0]
+$ sort pounds.log | grep '^test .* ok$'
+test week_total_converts_pounds_to_kilos ... ok
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml -p legacy --test pins > pins.log 2>&1
+[exit 101]
+$ sort pins.log | grep '^test .* FAILED$'
+test end_to_end_user_workflow ... FAILED
+test week_bug_pin_lb_not_converted_in_total_kg ... FAILED
+[exit 0]
+$ git -C start apply --exclude=legacy/tests/pounds.rs --include='*/tests/*' ../demos/refactor/05/fix.patch
+[exit 0]
+$ cargo test --locked --manifest-path start/Cargo.toml --workspace > all.log 2>&1
+[exit 0]
+$ sort all.log | grep '^test .* ok$'
+test a_date_is_a_day_that_exists ... ok
+test a_week_ends_on_sunday ... ok
+test a_week_starts_on_monday ... ok
+test best_empty_missing_and_errors ... ok
+test best_text_and_json_lb_conversion_ties_sorting_and_week_borders ... ok
+test data_file_quirk_negative_numbers_accepted_by_reader ... ok
+test end_to_end_user_workflow ... ok
+test import_arg_and_io_errors ... ok
+test import_from_file_and_stdin_all_valid ... ok
+test import_partial_writes_valid_rows_and_exits_one ... ok
+test log_argument_errors ... ok
+test log_cannot_write ... ok
+test log_date_validation_errors ... ok
+test log_kg_and_lb_creates_appends_and_normalizes_numbers ... ok
+test log_quirk_appends_without_newline_if_file_lacks_trailing_newline ... ok
+test log_validation_errors ... ok
+test purge_arg_date_and_file_errors ... ok
+test purge_before_date_border_keeps_exact_day_and_preserves_order_and_units ... ok
+test purge_missing_file_creates_empty_file ... ok
+test show_arg_and_file_errors ... ok
+test show_missing_file_and_no_matches ... ok
+test show_text_and_json_sorting_week_borders_and_units ... ok
+test the_older_of_two_equal_bests_wins ... ok
+test usage_when_no_args_or_unknown_command ... ok
+test week_arg_date_and_file_errors ... ok
+test week_borders_first_and_last_day_text_and_json ... ok
+test week_bug_pin_lb_not_converted_in_total_kg ... ok
+test week_calendar_rollovers_and_missing_file ... ok
+test week_total_converts_pounds_to_kilos ... ok
+[exit 0]
+$ WORKOUT_FILE=demos/refactor/05/two-sets.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-02 2> run.log | grep ' 145.4 kg moved'
+2 sessions, 145.4 kg moved
+[exit 0]
+$ WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 7532.1 kg moved'
+4 sessions, 7532.1 kg moved
+[exit 0]
+$ diff demos/refactor/02/pins.rs start/legacy/tests/pins.rs
+880c880
+< 1 sessions, 4375.0 kg moved
+---
+> 1 sessions, 1984.5 kg moved
+889c889
+< ],\"count\":1,\"total_kg\":4375.0}\n",
+---
+> ],\"count\":1,\"total_kg\":1984.5}\n",
+907c907
+< 2 sessions, 6375.0 kg moved
+---
+> 2 sessions, 3984.5 kg moved
+1534c1534
+< 2 sessions, 5300.0 kg moved
+---
+> 2 sessions, 3496.9 kg moved
+[exit 1]
+$ sed -E -e '/^ *\/\//d' -e 's/[0-9.]+ kg moved/N kg moved/g' -e 's/(total_kg[^0-9]*)[0-9.]+/\1N/g' demos/refactor/02/pins.rs > old.txt
+[exit 0]
+$ sed -E -e '/^ *\/\//d' -e 's/[0-9.]+ kg moved/N kg moved/g' -e 's/(total_kg[^0-9]*)[0-9.]+/\1N/g' start/legacy/tests/pins.rs > new.txt
+[exit 0]
+$ diff old.txt new.txt
+[exit 0]
+$ grep -rhE '0\.4535|2\.2046' start/core/src start/legacy/src | grep -c . | grep -x 1
+1
+[exit 0]
