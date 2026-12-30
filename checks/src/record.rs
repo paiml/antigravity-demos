@@ -21,6 +21,8 @@ pub struct Record {
     pub hook_listed: bool,
     /// The line `Sandbox Mode` in `/config`. Without a sandbox there is none.
     pub sandbox_line: Option<String>,
+    /// How many calls the recording has, counted there and not here.
+    pub call_count: usize,
     #[serde(rename = "call")]
     pub calls: Vec<Call>,
 }
@@ -38,6 +40,8 @@ pub enum Hook {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Call {
+    /// Its number in the recording. The first one is 1, and none is left out.
+    pub step: usize,
     pub tool: Tool,
     pub target: String,
     /// Whether the agent asked for leave to run this command outside the sandbox.
