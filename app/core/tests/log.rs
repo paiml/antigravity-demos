@@ -67,6 +67,16 @@ fn a_week_adds_up_in_kilos() {
 }
 
 #[test]
+fn a_week_without_sessions_adds_up_to_zero() {
+    let total = log().week(date("2020-01-01")).total_kg;
+    assert_eq!(
+        format!("{total:.1}"),
+        "0.0",
+        "a sum of nothing is minus zero"
+    );
+}
+
+#[test]
 fn best_compares_in_kilos() {
     // 175 lb is the larger number, 82.5 kg is the heavier weight.
     assert_eq!(
