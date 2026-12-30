@@ -1,0 +1,22 @@
+[package]
+name = "guard"
+description = "A hook that keeps a coding agent from deleting the training log"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+# A workspace of its own: here a red test is where the work begins, not a fault.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

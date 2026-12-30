@@ -1,18 +1,24 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod attempt;
 pub mod contracts;
 pub mod demos;
 pub mod falsifiers;
+pub mod hooks;
 pub mod hygiene;
 pub mod map;
 pub mod plan;
+pub mod record;
+pub mod session;
+pub mod settings;
 pub mod shell;
 pub mod steps;
 
 use std::path::Path;
 
-const USAGE: &str =
-    "usage: check contracts | demos [part] | hygiene | map <map> <source> | plan <plan> <folder>";
+const USAGE: &str = "usage: check contracts | demos [part] | hygiene | map <map> <source> | plan <plan> <folder> \
+    | hook <folder> <command> | try <settings> <command> \
+    | session <record> <call>...";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -21,6 +27,18 @@ fn whole(root: &Path, name: &str) -> Result<String, String> {
         "demos" => demos::check(root),
         "hygiene" => hygiene::check(root),
         "help" => Ok(USAGE.to_string()),
+        _ => Err(USAGE.to_string()),
+    }
+}
+
+/// What one guard of a workspace says to a command.
+fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
+    match args {
+        ["hook", folder, line] => {
+            hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
+        }
+        ["try", settings, line] => attempt::check(root, settings, line),
+        ["session", record, calls @ ..] => session::check(root, record, calls),
         _ => Err(USAGE.to_string()),
     }
 }
@@ -35,6 +53,6 @@ pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
         ["demos", part] => demos::part(root, part),
         ["map", map, source] => map::check(root, map, source),
         ["plan", plan, folder] => plan::check(root, plan, folder),
-        _ => Err(USAGE.to_string()),
+        _ => guard(root, args),
     }
 }
