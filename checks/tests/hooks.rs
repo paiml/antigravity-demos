@@ -1,6 +1,6 @@
 //! A hook that denies is heard. One that gives no answer, or cannot be read, is not taken for a guard.
 
-use checks::hooks::{read, text};
+use checks::hooks::{read, text, there};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -49,6 +49,12 @@ fn a_guard_that_cannot_be_read_is_red() {
         ("run_command", "Bash"),
         ("\"type\": \"command\"", "\"type\": \"program\""),
         ("\"timeout\": 1", "\"timeout\": 0"),
+        ("./guard", " "),
+        ("./guard", "-c"),
+        (
+            "\"PreToolUse\": [",
+            "\"PreToolUse\": [ { \"matcher\": \"read_file\", \"hooks\": [ { \"type\": \"command\", \"command\": \"x\", \"timeout\": 1 } ] },",
+        ),
         (
             "} ] } ] }",
             "}, { \"type\": \"command\", \"command\": \"x\", \"timeout\": 1 } ] } ] }",
@@ -82,7 +88,17 @@ fn only_a_known_answer_with_exit_0_counts() {
         (
             Some(0),
             "no",
-            "hook: no answer (not JSON), so the call goes on",
+            "hook: no answer (not a JSON object), so the call goes on",
+        ),
+        (
+            Some(0),
+            "[\"deny\"]",
+            "hook: no answer (not a JSON object), so the call goes on",
+        ),
+        (
+            Some(0),
+            r#"{"decision":""}"#,
+            "hook: no answer (decision ), so the call goes on",
         ),
         (
             Some(0),
@@ -90,6 +106,29 @@ fn only_a_known_answer_with_exit_0_counts() {
             "hook: no answer (decision no), so the call goes on",
         ),
     ] {
-        assert_eq!(text(&read(code, printed.as_bytes())), right);
+        let said = read(code, printed.as_bytes()).expect(printed);
+        assert_eq!(text(&said), right);
     }
+}
+
+#[test]
+fn an_answer_that_changes_the_call_is_not_read_here() {
+    for more in [
+        r#""overwrite":{"CommandLine":"ls"}"#,
+        r#""permissionOverrides":["command(ls)"]"#,
+        r#""descision":"deny""#,
+    ] {
+        let printed = format!("{{\"decision\":\"allow\",{more}}}");
+        assert!(read(Some(0), printed.as_bytes()).is_err(), "{more}");
+    }
+}
+
+#[test]
+fn no_hook_is_not_the_same_as_one_that_cannot_be_seen() {
+    let root = folder("there", HOOKS);
+    assert_eq!(there(&root), Ok(true));
+    fs::remove_dir_all(root.join(".agents")).expect("removed");
+    assert_eq!(there(&root), Ok(false));
+    fs::write(root.join(".agents"), "").expect("a file");
+    assert!(there(&root).is_err());
 }
