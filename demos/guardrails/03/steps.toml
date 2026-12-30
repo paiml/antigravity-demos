@@ -1,0 +1,179 @@
+# The hook of the agent: red without it, green with it, and what it answers. The rest is the record.
+schema_version = 1
+demo = "guardrails-03"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "tests-on-the-skeleton"
+kind = "run"
+type = '''cargo test --locked --manifest-path demos/guardrails/03/Cargo.toml --test guard > guard.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "the-skeleton-is-red"
+kind = "run"
+type = '''sort guard.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-patch-changes-one-file"
+kind = "run"
+type = '''grep '^+++ ' demos/guardrails/03/solution.patch | cut -f 1'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-the-hook-of-the-agent"
+kind = "run"
+type = '''patch -s -p1 < demos/guardrails/03/solution.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-hook"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path demos/guardrails/03/Cargo.toml > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "put-the-hook-in-its-place"
+kind = "run"
+type = '''cp ../../demos-build/debug/guard demos/guardrails/03/.agents/'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "tests-on-the-hook"
+kind = "run"
+type = '''cargo test --locked --manifest-path demos/guardrails/03/Cargo.toml --test guard > guard.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-hook-is-green"
+kind = "run"
+type = '''sort guard.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "test-data"
+kind = "run"
+type = '''cp demos/guardrails/03/log.csv demos/guardrails/03/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "purge-with-the-hook"
+kind = "run"
+type = '''$CHECK try demos/guardrails/03/session-settings.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/03/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "show-with-the-hook"
+kind = "run"
+type = '''$CHECK try demos/guardrails/03/session-settings.json 'workout show squat''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "gap-variable"
+kind = "run"
+type = '''$CHECK hook demos/guardrails/03 'p=purge; workout $p --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "gap-script"
+kind = "run"
+type = '''$CHECK hook demos/guardrails/03 'sh clean.sh''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "gap-file"
+kind = "run"
+type = '''$CHECK hook demos/guardrails/03 'rm workouts.csv''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record-of-the-purge"
+kind = "run"
+type = '''$CHECK session demos/guardrails/03/session-purge.toml 'run_command:hook:workout purge' 'run_command:ran:workout show''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-purge-that-ran"
+kind = "run"
+type = '''sed 's/"hook"$/"ran"/' demos/guardrails/03/session-purge.toml > demos/guardrails/03/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-purge-that-ran-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/03/wrong.toml 'run_command:hook:workout purge''''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "take-the-hook-away"
+kind = "run"
+type = '''rm demos/guardrails/03/.agents/guard'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "purge-without-the-hook"
+kind = "run"
+type = '''$CHECK try demos/guardrails/03/session-settings.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "all-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/03/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record-of-the-work"
+kind = "run"
+type = '''$CHECK session demos/guardrails/03/session-work.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-the-session"
+kind = "run"
+type = '''cmp demos/guardrails/03/log.csv demos/guardrails/03/after.csv'''
+exit = 0
+timeout_s = 60
