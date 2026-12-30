@@ -28,8 +28,16 @@ fn look(name: &str, plan: &str, pins: &str) -> Result<String, String> {
         fs::create_dir_all(path.parent().expect("parent")).expect("folder");
         fs::write(path, text).expect("file");
     }
-    let _ = fs::remove_file(root.join("start/out"));
-    std::os::unix::fs::symlink("../plan.md", root.join("start/out")).expect("link");
+    fs::create_dir_all(root.join("start/core")).expect("folder");
+    for (link, to) in [
+        ("out", "../plan.md"),
+        ("core/away", "../.."),
+        ("core/lost", "/nowhere"),
+    ] {
+        let link = root.join("start").join(link);
+        let _ = fs::remove_file(&link);
+        std::os::unix::fs::symlink(to, link).expect("link");
+    }
     checks::run(&root, &["plan", "plan.md", "start"])
 }
 
@@ -52,6 +60,25 @@ fn every_wrong_plan_is_red() {
         ("| yes |", "| maybe |", "yes or no: maybe"),
         ("| yes |", "|", "not six cells"),
         ("Move the total", "", "no number or no text"),
+        ("core/src/lib.rs", "core/.rs", "no such file: core/.rs"),
+        (
+            "core/src/lib.rs",
+            "core/away/x.rs",
+            "no such file: core/away",
+        ),
+        (
+            "core/src/lib.rs",
+            "core/lost/x.rs",
+            "no such file: core/lost",
+        ),
+        ("| 2 |", "| b |", "no number or no text"),
+        ("| 2 |", "| 1 |", "a number twice"),
+        ("|---|---|---|---|---|---|\n", "", "no line of dashes"),
+        (
+            "# Plan\n",
+            "| step | what | functions | files | changes output | tests |\n|---|---|---|---|---|---|\n",
+            "two tables",
+        ),
         ("| step |", "| row |", "no step"),
     ] {
         let plan = PLAN.replace(from, to);

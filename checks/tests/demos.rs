@@ -52,10 +52,6 @@ fn a_step_sees_the_copy_and_nothing_else() {
     let step = "cat note; echo x > demos/part/01/commands.out; exit 3";
     let root = repo("writes", step, &format!("$ {step}\nhello\n[exit 3]\n"));
     assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
-    let place = std::env::var("TMPDIR").unwrap_or_default();
-    let step = "echo [$TMPDIR]; exit 3";
-    let root = repo("place", step, &format!("$ {step}\n[{place}]\n[exit 3]\n"));
-    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
 }
 
 #[test]
@@ -91,4 +87,53 @@ fn every_fault_is_red() {
     red(&root, "no demo");
     fs::remove_dir(root.join("demos")).expect("removed");
     assert!(check(&root).is_err());
+}
+
+#[test]
+fn a_link_out_of_the_copy_is_red() {
+    let red = |root: &Path| {
+        let fault = check(root).expect_err("a link");
+        assert!(fault.contains("leads out of the copy"), "{fault}");
+    };
+    let root = repo("read", STEP, OUT);
+    let out = root.join("demos/part/01/commands.out");
+    fs::rename(&out, root.with_extension("out")).expect("moved");
+    let away = root.with_extension("out");
+    std::os::unix::fs::symlink(away, &out).expect("link");
+    git(&root, &["add", "-A"]);
+    red(&root);
+    // The first step makes the link, so it is not there when the demo is read.
+    let root = repo("made", "rm -r sub; ln -s / sub; exit 3", OUT);
+    let steps = root.join("demos/part/01/steps.toml");
+    let text = fs::read_to_string(&steps).expect("steps");
+    let (head, first) = text.split_once("[[step]]").expect("a step");
+    let first = first.replace("rm -r sub", "cd ..; rm -r sub");
+    let head = head.replace("workdir = \".\"", "workdir = \"sub\"");
+    fs::write(&steps, format!("{head}[[step]]{first}[[step]]{first}")).expect("steps");
+    fs::create_dir(root.join("sub")).expect("folder");
+    fs::write(root.join("sub/file"), "").expect("file");
+    git(&root, &["add", "-A"]);
+    red(&root);
+}
+
+/// As a git hook starts it: git names its own repository to every program below it.
+#[test]
+fn the_repository_of_a_hook_stays_as_it_is() {
+    let step = "git ls-files | wc -l; echo ${TMPDIR##*/}; exit 3";
+    let root = repo(
+        "hook",
+        step,
+        &format!("$ {step}\n3\npart-01.tmp\n[exit 3]\n"),
+    );
+    let index = || fs::read(root.join(".git/index")).expect("index");
+    let before = index();
+    let mut hook = Command::new(env!("CARGO_BIN_EXE_check"));
+    hook.arg("demos").current_dir(&root);
+    hook.env("GIT_DIR", root.join(".git"))
+        .env("GIT_WORK_TREE", &root);
+    hook.env("GIT_INDEX_FILE", root.join(".git/index"))
+        .env("TMPDIR", "/nowhere");
+    let done = hook.output().expect("checks");
+    assert!(done.status.success(), "{done:?}");
+    assert!(before == index(), "the index was written");
 }

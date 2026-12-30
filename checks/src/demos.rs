@@ -32,21 +32,39 @@ fn folders(dir: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
+/// Forget where the repository of the caller is.
+const OWN: [&str; 9] = [
+    "env",
+    "-u",
+    "GIT_DIR",
+    "-u",
+    "GIT_WORK_TREE",
+    "-u",
+    "GIT_INDEX_FILE",
+    "-u",
+    "GIT_COMMON_DIR",
+];
+
 /// A copy of all that git has staged or committed. What is only on this disk is not in it. The copy
 /// is a repository of its own, with all of it staged, so a step that calls git does not reach this one.
+/// In a git hook the names in `OWN` lead to this repository; the copy must not see them.
 fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     let to = root.join("target/demos").join(name);
-    if to.exists() {
-        fs::remove_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let temporary = to.with_extension("tmp");
+    for old in [&to, &temporary] {
+        if old.exists() {
+            fs::remove_dir_all(old).map_err(|e| format!("{}: {e}", old.display()))?;
+        }
     }
+    fs::create_dir_all(&temporary).map_err(|e| format!("{}: {e}", temporary.display()))?;
     let prefix = format!("--prefix=target/demos/{name}/");
-    let words: [(&Path, &[&str]); 3] = [
-        (root, &["git", "checkout-index", "--all", &prefix]),
-        (&to, &["git", "init", "-q"]),
-        (&to, &["git", "add", "--all", "--force"]),
+    let words: [(&Path, &[&str], &[&str]); 3] = [
+        (root, &["git", "checkout-index", "--all", &prefix], &[]),
+        (&to, &OWN, &["git", "init", "-q"]),
+        (&to, &OWN, &["git", "add", "--all", "--force"]),
     ];
-    for (dir, words) in words {
-        let ran = run(dir, words)?;
+    for (dir, first, rest) in words {
+        let ran = run(dir, &[first, rest].concat())?;
         if ran.code != 0 {
             return Err(ran.text);
         }
@@ -54,14 +72,29 @@ fn copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     Ok(to)
 }
 
-/// What a step sees of the outside: where the programs are, and where temporary files go. The rest is in `steps.toml`.
+/// The real path of `part` in the copy. A link that leads out of the copy is an error, also one that
+/// a step before this one has made.
+fn within(copy: &Path, part: &Path) -> Result<PathBuf, String> {
+    let real = |path: &Path| fs::canonicalize(path).map_err(|e| format!("{}: {e}", path.display()));
+    let to = real(&copy.join(part))?;
+    if to.starts_with(real(copy)?) {
+        Ok(to)
+    } else {
+        Err(format!("{}: leads out of the copy", part.display()))
+    }
+}
+
+/// What a step sees of the outside: where the programs are. The rest is in `steps.toml`.
 fn outside() -> impl Iterator<Item = (&'static str, OsString)> {
-    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR"];
+    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME"];
     names.into_iter().filter_map(|n| Some((n, var_os(n)?)))
 }
 
-/// Type one step. A step that takes too long ends with code 124.
+/// Type one step. A step that takes too long ends with code 124. Its temporary files go into a
+/// folder of this demo, `target/demos/<name>.tmp`.
 fn step(copy: &Path, place: &Environment, step: &Step) -> Result<String, String> {
+    let failed = |e: std::io::Error| format!("{}: {e}", copy.display());
+    let temporary = fs::canonicalize(copy.with_extension("tmp")).map_err(failed)?;
     let mut command = Command::new("timeout");
     command
         .arg(step.timeout_s.to_string())
@@ -69,7 +102,8 @@ fn step(copy: &Path, place: &Environment, step: &Step) -> Result<String, String>
         .env_clear()
         .envs(outside())
         .envs(&place.env)
-        .current_dir(copy.join(&place.workdir));
+        .env("TMPDIR", temporary)
+        .current_dir(within(copy, Path::new(&place.workdir))?);
     let ran = collect(command)?;
     if ran.code != step.exit {
         return Err(format!("step {}: exit {}\n{}", step.id, ran.code, ran.text));
@@ -90,7 +124,7 @@ fn step(copy: &Path, place: &Environment, step: &Step) -> Result<String, String>
 fn judge(root: &Path, dir: &str, name: &str) -> Result<(), String> {
     let copy = copy(root, name)?;
     let read = |file: &str| {
-        let path = copy.join(dir).join(file);
+        let path = within(&copy, &Path::new(dir).join(file)).map_err(|e| format!("{file}: {e}"))?;
         fs::read_to_string(&path).map_err(|e| format!("{file}: {e}"))
     };
     let demo = steps::read(&read("steps.toml")?, name)?;

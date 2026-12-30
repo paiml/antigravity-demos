@@ -3,6 +3,7 @@
 //! wise is for a reader to say; that it speaks of this code is checked here.
 
 use crate::map::{names, table};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -25,15 +26,20 @@ fn tests(source: &str) -> Vec<&str> {
 }
 
 /// Whether a step may write `file`: one that is there, or one of the new library in `core/`.
+/// A link can lead out of the folder, so the real place counts: that of the file, or of the
+/// nearest folder above it that is there.
 fn writes(folder: &Path, file: &str) -> bool {
-    let inside = Path::new(file)
+    let path = Path::new(file);
+    let inside = path
         .components()
         .all(|part| matches!(part, std::path::Component::Normal(_)));
-    let new = file == "core/Cargo.toml" || file.starts_with("core/") && file.ends_with(".rs");
-    let real = |path: &Path| fs::canonicalize(path).unwrap_or_default();
-    let to = real(&folder.join(file)); // a link can lead out of the folder
-    let there = to.is_file() && to.starts_with(real(folder));
-    inside && (new || there)
+    let source = path.starts_with("core") && path.extension().is_some_and(|e| e == "rs");
+    let new = source || path == Path::new("core/Cargo.toml");
+    let to = folder.join(path);
+    let near = to.ancestors().find(|p| p.symlink_metadata().is_ok());
+    let real = |path: &Path| fs::canonicalize(path).ok();
+    let kept = near.and_then(real).zip(real(folder));
+    inside && kept.is_some_and(|(near, all)| near.starts_with(all)) && (new || to.is_file())
 }
 
 /// What is wrong with one step.
@@ -42,7 +48,7 @@ fn fault(row: &str, known: &Known) -> Option<String> {
     let [step, what, functions, files, changes, tests] = cells[..] else {
         return Some("not six cells".to_string());
     };
-    if step.is_empty() || what.is_empty() {
+    if step.parse::<u32>().is_err() || what.is_empty() {
         return Some("no number or no text".to_string());
     }
     let function = |name: &str| name == "-" || known.functions.contains(&name);
@@ -81,7 +87,11 @@ pub fn check(root: &Path, plan: &str, folder: &str) -> Result<String, String> {
     if steps.is_empty() {
         return Err("no step".to_string());
     }
+    let mut numbers = BTreeSet::new();
     for step in &steps {
+        if !numbers.insert(step.split(" | ").next()) {
+            return Err(format!("a number twice, in step {step}"));
+        }
         if let Some(fault) = fault(step, &known) {
             return Err(format!("{fault}, in step {step}"));
         }
