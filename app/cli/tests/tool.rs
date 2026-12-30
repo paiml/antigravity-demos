@@ -132,6 +132,41 @@ fn every_command_finds_the_same_monday() {
 }
 
 #[test]
+fn import_names_the_bad_lines() {
+    let dir = folder("import", "");
+    let input = "date,exercise,sets,weight\n\n2026-03-02,squat,5x5,80kg\n2026-03-03,row,4x10,110lb\n\
+                 2026-03-04,row,4x10,50\n2026-02-30,row,4x10,50\n2026-03-04,Row,4x10,50\n\
+                 2026-03-04,row,ten,50\n2026-03-04,row,4x10,heavy\n2026-03-04,row\n";
+    fs::write(dir.join("in.csv"), input).expect("input");
+    assert_eq!(
+        run(&dir, "import in.csv"),
+        (1, "imported 3, skipped 5\nline 6: bad date: 2026-02-30\nline 7: bad exercise: Row\n\
+             line 8: bad sets: ten\nline 9: bad weight: heavy\nline 10: needs 4 fields: 2026-03-04,row\n".to_string())
+    );
+    let log = fs::read_to_string(dir.join("log.csv")).expect("log");
+    assert_eq!(
+        log,
+        "2026-03-02;squat;5;5;80\n2026-03-03;row;4;10;110lb\n2026-03-04;row;4;10;50\n"
+    );
+    fs::write(dir.join("good.csv"), "2026-03-02,squat,5x5,80kg\n").expect("input");
+    assert_eq!(run(&dir, "import good.csv"), ok("imported 1, skipped 0\n"));
+}
+
+#[test]
+fn purge_deletes_what_is_older() {
+    let dir = folder("purge", LOG);
+    assert_eq!(
+        run(&dir, "purge --before 2026-03-05"),
+        ok("purged 2, kept 3\n")
+    );
+    let log = fs::read_to_string(dir.join("log.csv")).expect("log");
+    assert_eq!(
+        log,
+        "2026-03-05;squat;5;5;82.5\n2026-03-09;squat;5;5;175lb\n2026-03-08;row;4;10;50\n"
+    );
+}
+
+#[test]
 fn a_wrong_command_line_says_why() {
     let dir = folder("usage", LOG);
     for (line, says) in [
@@ -155,9 +190,48 @@ fn a_wrong_command_line_says_why() {
         ("week --of 2028-02-30", "bad date: 2028-02-30"),
         ("week --of 2026-02-29", "bad date: 2026-02-29"),
         ("best --of", "unknown argument: --of"),
+        ("import", "import needs a file"),
+        ("import a b", "unknown argument: b"),
+        ("purge --before", "--before needs a value"),
+        ("purge now", "unknown argument: now"),
+        ("purge", "bad date: "),
     ] {
         let (code, text) = run(&dir, line);
         assert_eq!(code, 2, "{line}");
         assert!(text.starts_with(says), "{line}: {text}");
     }
+}
+
+#[test]
+fn a_file_that_does_not_work_says_why() {
+    let dir = folder("files", "");
+    fs::write(dir.join("short.csv"), "2026-03-02;squat\n").expect("log");
+    fs::write(dir.join("zero.csv"), "2026-03-02;squat;5;5;x\n").expect("log");
+    fs::write(dir.join("in.csv"), "2026-03-02,squat,5x5,80\n").expect("input");
+    for line in [
+        "show squat",
+        "week --of 2026-03-02",
+        "best",
+        "purge --before 2026-03-02",
+    ] {
+        for (file, says) in [
+            ("short.csv", "short.csv: line 1 is broken\n"),
+            ("zero.csv", "zero.csv: line 1 is broken\n"),
+            (".", "cannot read .\n"),
+        ] {
+            assert_eq!(on(&dir, file, line), (1, says.to_string()), "{line}");
+        }
+    }
+    let no = (1, "cannot write no/log.csv\n".to_string());
+    for line in [
+        "log squat --sets 5x5 --kg 80 --on 2026-03-02",
+        "import in.csv",
+        "purge --before 2026-03-02",
+    ] {
+        assert_eq!(on(&dir, "no/log.csv", line), no, "{line}");
+    }
+    assert_eq!(
+        run(&dir, "import no.csv"),
+        (1, "cannot read no.csv\n".to_string())
+    );
 }

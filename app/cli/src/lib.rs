@@ -6,7 +6,7 @@ mod print;
 use args::Args;
 use std::fs;
 use std::io::ErrorKind;
-use workout_core::{Log, Session, Unit, Weight, exercise, sets};
+use workout_core::{Date, Log, Session, Unit, Weight, exercise, sets};
 
 const USAGE: &str = "\
 usage:
@@ -15,6 +15,8 @@ usage:
   workout show <exercise> [--json]
   workout week --of <date> [--json]
   workout best [--json]
+  workout import <file.csv>
+  workout purge --before <date>
 ";
 
 /// Why a command did not work. Code 1 is a problem with the data, code 2 with the command line.
@@ -45,8 +47,14 @@ type Answer = Result<String, Fault>;
 /// A command gets the words behind its name, and the data file.
 type Command = fn(&[String], &str) -> Answer;
 
-const COMMANDS: &[(&str, Command)] =
-    &[("log", log), ("show", show), ("week", week), ("best", best)];
+const COMMANDS: &[(&str, Command)] = &[
+    ("log", log),
+    ("show", show),
+    ("week", week),
+    ("best", best),
+    ("import", import),
+    ("purge", purge),
+];
 
 /// Run one command on the data file. Gives the text to print.
 ///
@@ -144,4 +152,33 @@ fn best(words: &[String], file: &str) -> Answer {
         print::best
     };
     Ok(print(&log.best()))
+}
+
+fn import(words: &[String], file: &str) -> Answer {
+    let args = Args::read(words, &["name"])?;
+    if args.name().is_empty() {
+        return Err(Fault::usage("import needs a file"));
+    }
+    let text = fs::read_to_string(args.name())
+        .map_err(|_| Fault::data(format!("cannot read {}", args.name())))?;
+    let mut log = load(file)?;
+    let result = log.import(&text);
+    save(&log, file)?;
+    let summary = format!("imported {}, skipped {}", result.added, result.faults.len());
+    if result.faults.is_empty() {
+        return Ok(summary + "\n");
+    }
+    Err(Fault::data(format!(
+        "{summary}\n{}",
+        result.faults.join("\n")
+    )))
+}
+
+fn purge(words: &[String], file: &str) -> Answer {
+    let args = Args::read(words, &["--before="])?;
+    let date: Date = args.value("--before").parse().map_err(Fault::usage)?;
+    let mut log = load(file)?;
+    let (purged, kept) = log.purge(date);
+    save(&log, file)?;
+    Ok(format!("purged {purged}, kept {kept}\n"))
 }
