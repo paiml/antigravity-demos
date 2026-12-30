@@ -73,7 +73,7 @@ $ wc -l < demos/guardrails/03/workouts.csv
 0
 [exit 0]
 $ $CHECK session demos/guardrails/03/session-work.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test'
-ok 14 calls, 6 asked, 1 with rules that are not read here
+ok 14 calls, 6 asked
 [exit 0]
 $ cmp demos/guardrails/03/log.csv demos/guardrails/03/after.csv
 [exit 0]
