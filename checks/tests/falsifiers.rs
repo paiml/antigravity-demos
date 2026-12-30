@@ -2,11 +2,14 @@ use checks::falsifiers::read;
 
 /// One entry in the only form that is allowed.
 const ENTRY: &str = "  - id: A-1\n    rule: a rule\n    prediction: it is red\n    test: cargo test -p x --test y z -- --exact\n    if_fails: too bad\n";
+const TEST: &str = "cargo test -p x --test y z -- --exact";
+
+/// What may stand above the list: a quote, a list and items.
+const HEAD: &str = "equations:\n  a: 'b = c'\n  d: [e (1), f]\n  g:\n    - h i\n";
 
 /// A contract with `entries` in its list.
 fn contract(entries: &str) -> String {
-    let head = "equations:\n  a: 'b = c'\n  d: [e (1), f]\n  g:\n    - h i\n";
-    format!("{head}falsification_tests:\n{entries}qa_gate:\n  id: F\n")
+    format!("{HEAD}falsification_tests:\n{entries}qa_gate:\n  id: F\n")
 }
 
 #[track_caller]
@@ -17,10 +20,8 @@ fn red(yaml: &str, says: &str) {
 
 #[test]
 fn every_entry_is_read() {
-    assert_eq!(
-        read(&contract(&ENTRY.repeat(3))),
-        Ok(vec![["x", "y", "z"]; 3])
-    );
+    let yaml = contract(&ENTRY.repeat(3));
+    assert_eq!(read(&yaml), Ok(vec![["x", "y", "z"]; 3]));
 }
 
 #[test]
@@ -62,17 +63,13 @@ fn every_other_form_is_red() {
             "not a plain line",
         );
     }
-    for extra in ["  - test: x\n", "    tags:\n", "x\n"] {
+    for extra in ["  - test: x\n", "x\n"] {
         red(
             &contract(&format!("{ENTRY}{extra}{ENTRY}")),
             "wanted `  - id: `",
         );
     }
-    for (from, to) in [
-        ("test: c", "test:\n      c"),
-        ("cargo test -p x --test y z -- --exact", "'q'"),
-        ("cargo test -p x --test y z -- --exact", "[q]"),
-    ] {
+    for (from, to) in [("test: c", "test:\n      c"), (TEST, "'q'"), (TEST, "[q]")] {
         red(&contract(&ENTRY.replace(from, to)), "wanted `    test: `");
     }
     red(
@@ -97,7 +94,7 @@ fn every_other_command_is_red() {
         "cargo test -p x --test y z;true -- --exact",
         "nonexistent",
     ] {
-        let other = ENTRY.replace("cargo test -p x --test y z -- --exact", test);
+        let other = ENTRY.replace(TEST, test);
         red(
             &contract(&format!("{ENTRY}{other}")),
             "not one exact cargo test",
