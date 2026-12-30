@@ -61,7 +61,7 @@ fn every_other_form_is_red() {
             "not one exact cargo test",
         );
     }
-    for hidden in ['\r', '\t', '\u{85}', '\u{2028}'] {
+    for hidden in ['\\', '\r', '\t', '\u{85}', '\u{2028}'] {
         red(
             &contract(&ENTRY.replace("a rule", &format!("a{hidden}rule"))),
             "not plain text",
