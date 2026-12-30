@@ -158,3 +158,36 @@ fn a_link_as_the_temporary_folder_is_red() {
     let fault = check(&root).expect_err("a link");
     assert!(fault.contains("temporary folder is a link"), "{fault}");
 }
+
+#[test]
+fn a_file_that_cannot_be_read_or_written_is_red() {
+    let red = |root: &Path, says: &str| {
+        let fault = check(root).expect_err(says);
+        assert!(fault.contains(says), "{says}: {fault}");
+    };
+    let root = repo("missing", STEP, OUT);
+    git(&root, &["rm", "-q", "-f", "demos/part/01/commands.out"]);
+    red(&root, "commands.out: ");
+    let root = repo("bytes", STEP, OUT);
+    fs::write(root.join("demos/part/01/commands.out"), b"\xff").expect("out");
+    git(&root, &["add", "-A"]);
+    red(&root, "valid UTF-8");
+    // A file where the copy, or a folder where the output, must go.
+    let root = repo("target", STEP, OUT);
+    fs::write(root.join("target"), "").expect("file");
+    red(&root, "part-01.tmp: ");
+    let root = repo("taken", STEP, OUT);
+    fs::create_dir_all(root.join("target/demos/part-01.out")).expect("folder");
+    red(&root, "part-01.out: ");
+    let root = repo("no-folder", STEP, OUT);
+    fs::create_dir_all(root.join("target/demos")).expect("folder");
+    fs::write(root.join("target/demos/part-01"), "").expect("file");
+    red(&root, "target/demos/part-01: ");
+    let root = repo("gone", "rm -r $TMPDIR; exit 3", OUT);
+    let steps = root.join("demos/part/01/steps.toml");
+    let text = fs::read_to_string(&steps).expect("steps");
+    let (_, first) = text.split_once("[[step]]").expect("a step");
+    fs::write(&steps, format!("{text}[[step]]{first}")).expect("steps");
+    git(&root, &["add", "-A"]);
+    red(&root, "No such file");
+}
