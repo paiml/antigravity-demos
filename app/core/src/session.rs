@@ -36,6 +36,15 @@ pub fn sets(text: &str) -> Result<(u32, u32), String> {
 }
 
 impl Session {
+    /// Read a line of the data file: `2026-03-02;squat;5;5;80`, with `lb` behind pounds.
+    pub(crate) fn from_line(line: &str) -> Result<Self, String> {
+        let fields: Vec<&str> = line.split(';').collect();
+        let [date, name, set, rep, weight] = fields[..] else {
+            return Err(format!("needs 5 fields: {line}"));
+        };
+        Self::new(date, name, &format!("{set}x{rep}"), weight.parse())
+    }
+
     /// Put a session together from text, and check each part.
     ///
     /// # Errors
