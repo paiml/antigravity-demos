@@ -1,0 +1,17 @@
+# The old tool: one file, and bad on purpose. The demos work on it.
+[package]
+name = "legacy"
+description = "The old training log, before the refactoring"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "workout-old"
+path = "src/main.rs"

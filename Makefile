@@ -11,9 +11,9 @@ lint:
 hygiene:
 	cargo run -q --locked -p checks -- hygiene
 
-# Every line of every crate runs in a test.
+# Every line runs in a test. The old tool has no line target: its answers are held, not its lines.
 coverage:
-	cargo llvm-cov --workspace --locked --fail-under-lines 100
+	cargo llvm-cov --workspace --exclude legacy --locked --fail-under-lines 100
 
 # Each contract is valid, and each test it names exists and passes.
 contracts:
