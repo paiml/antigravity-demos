@@ -26,7 +26,7 @@ contracts:
 
 supply-chain:
 	cargo deny --locked check
-	cargo deny --locked --manifest-path $(GUARD) check
+	cargo deny --locked --manifest-path $(GUARD) --config deny.toml check
 
 # The index is built new each time: a check on an old one says nothing about this tree.
 comply:
