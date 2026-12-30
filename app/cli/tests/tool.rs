@@ -61,6 +61,25 @@ fn log_adds_one_line() {
 }
 
 #[test]
+fn show_groups_by_week() {
+    let dir = folder("show", LOG);
+    assert_eq!(
+        run(&dir, "show squat"),
+        ok(
+            "squat\nweek of 2026-03-02\n  2026-03-02  5x5  80 kg\n  2026-03-05  5x5  82.5 kg\n\
+            week of 2026-03-09\n  2026-03-09  5x5  175 lb\n3 sessions\n"
+        )
+    );
+    let json = run(&dir, "show squat --json").1;
+    assert!(json.starts_with("{\"exercise\":\"squat\",\"sessions\":[{\"date\":\"2026-03-02\",\"week\":\"2026-03-02\",\"sets\":5,\"reps\":5,\"weight\":80,\"unit\":\"kg\"},{"));
+    assert!(json.ends_with("\"weight\":175,\"unit\":\"lb\"}]}\n"));
+    assert_eq!(
+        on(&dir, "none.csv", "show squat"),
+        ok("squat\n0 sessions\n")
+    );
+}
+
+#[test]
 fn a_wrong_command_line_says_why() {
     let dir = folder("usage", LOG);
     for (line, says) in [
@@ -75,6 +94,8 @@ fn a_wrong_command_line_says_why() {
         ("log squat --sets 5x5", "give --kg or --lb"),
         ("log squat --sets 5x5 --kg 0", "bad weight: 0"),
         ("log squat --sets 5x5 --kg 80 --on today", "bad date: today"),
+        ("show", "bad exercise: "),
+        ("show squat --all", "unknown argument: --all"),
     ] {
         let (code, text) = run(&dir, line);
         assert_eq!(code, 2, "{line}");
