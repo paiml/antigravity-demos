@@ -65,3 +65,49 @@ fn a_week_adds_up_in_kilos() {
         week.total_kg
     );
 }
+
+#[test]
+fn best_compares_in_kilos() {
+    // 175 lb is the larger number, 82.5 kg is the heavier weight.
+    assert_eq!(
+        lines(&log().best()),
+        [
+            "2026-03-04;bench-press;3;8;135lb",
+            "2026-03-08;row;4;10;50",
+            "2026-03-05;squat;5;5;82.5"
+        ]
+    );
+    let twice = Log::parse("2026-03-09;row;4;10;50\n2026-03-02;row;5;5;50\n").expect("a log");
+    assert_eq!(lines(&twice.best()), ["2026-03-02;row;5;5;50"]);
+}
+
+#[test]
+fn an_import_names_each_bad_line() {
+    let mut log = Log::default();
+    let import = log.import(
+        "date,exercise,sets,weight\n\n2026-03-02,squat,5x5,80kg\n2026-02-30,row,4x10,50\n\
+         2026-03-03,row,4x10,110lb\n2026-03-04,row\n",
+    );
+    assert_eq!(import.added, 2);
+    assert_eq!(
+        import.faults,
+        [
+            "line 4: bad date: 2026-02-30",
+            "line 6: needs 4 fields: 2026-03-04,row"
+        ]
+    );
+    assert_eq!(
+        log.to_string(),
+        "2026-03-02;squat;5;5;80\n2026-03-03;row;4;10;110lb\n"
+    );
+}
+
+#[test]
+fn a_purge_keeps_the_day_itself() {
+    let mut log = log();
+    assert_eq!(log.purge(date("2026-03-05")), (2, 3));
+    assert_eq!(
+        log.to_string(),
+        "2026-03-05;squat;5;5;82.5\n2026-03-09;squat;5;5;175lb\n2026-03-08;row;4;10;50\n"
+    );
+}

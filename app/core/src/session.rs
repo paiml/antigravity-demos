@@ -45,6 +45,15 @@ impl Session {
         Self::new(date, name, &format!("{set}x{rep}"), weight.parse())
     }
 
+    /// Read a line of a file to import: `2026-03-02,squat,5x5,80kg`.
+    pub(crate) fn from_row(line: &str) -> Result<Self, String> {
+        let fields: Vec<&str> = line.split(',').collect();
+        let [date, name, work, weight] = fields[..] else {
+            return Err(format!("needs 4 fields: {line}"));
+        };
+        Self::new(date, name, work, weight.parse())
+    }
+
     /// Put a session together from text, and check each part.
     ///
     /// # Errors
