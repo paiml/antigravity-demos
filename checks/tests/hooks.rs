@@ -2,6 +2,7 @@
 
 use checks::hooks::{read, text, there};
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
 const HOOKS: &str = r#"{ "guard": { "PreToolUse": [ { "matcher": "run_command", "hooks":
@@ -60,6 +61,14 @@ fn a_guard_that_cannot_be_read_is_red() {
             "}, { \"type\": \"command\", \"command\": \"x\", \"timeout\": 1 } ] } ] }",
         ),
         ("{ \"guard\"", "\"guard\""),
+        (
+            "\"PreToolUse\": [",
+            "\"PreToolUse\": [ { \"matcher\": \"Bash\", \"hooks\": [] },",
+        ),
+        (
+            "{ \"guard\"",
+            "{ \"other\": { \"PreToolUse\": [] }, \"guard\"",
+        ),
     ] {
         let hooks = HOOKS.replace(from, to);
         assert!(hooks != HOOKS, "{from}");
@@ -121,6 +130,7 @@ fn an_answer_that_changes_the_call_is_not_read_here() {
         let printed = format!("{{\"decision\":\"allow\",{more}}}");
         assert!(read(Some(0), printed.as_bytes()).is_err(), "{more}");
     }
+    assert!(read(Some(0), br#"{"decision":null}"#).is_err());
 }
 
 #[test]
@@ -131,4 +141,7 @@ fn no_hook_is_not_the_same_as_one_that_cannot_be_seen() {
     assert_eq!(there(&root), Ok(false));
     fs::write(root.join(".agents"), "").expect("a file");
     assert!(there(&root).is_err());
+    fs::remove_file(root.join(".agents")).expect("removed");
+    symlink("nowhere", root.join(".agents")).expect("a link");
+    assert!(there(&root).is_err(), "a link that leads nowhere");
 }

@@ -41,9 +41,15 @@ struct Handler {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Answer {
-    decision: Option<String>,
+    /// `null` is not the same as left out, so it is an error.
+    #[serde(default = "allow")]
+    decision: String,
     #[serde(default)]
     reason: String,
+}
+
+fn allow() -> String {
+    "allow".to_string()
 }
 
 /// What comes of asking the hook.
@@ -65,12 +71,25 @@ fn can_start(one: &Handler) -> bool {
 /// not for another tool either: it would run in a session and not here.
 fn handler(text: &str) -> Result<Handler, String> {
     let file: BTreeMap<String, Hook> = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let groups = file.into_values().flat_map(|hook| hook.before);
-    let mut handlers =
-        groups.flat_map(|g| g.hooks.into_iter().map(move |h| (g.matcher.clone(), h)));
-    match (handlers.next(), handlers.next()) {
-        (Some((tool, one)), None) if tool == "run_command" && can_start(&one) => Ok(one),
-        _ => Err("not one command in front of run_command".to_string()),
+    let group = only(file.into_values().collect()).and_then(|hook| only(hook.before));
+    let one = group
+        .filter(|g| g.matcher == "run_command")
+        .and_then(|g| only(g.hooks));
+    one.filter(can_start)
+        .ok_or_else(|| "not one command in front of run_command".to_string())
+}
+
+/// The one thing in a list, if it is the only one.
+fn only<T>(list: Vec<T>) -> Option<T> {
+    <[T; 1]>::try_from(list).ok().map(|[one]| one)
+}
+
+/// Whether this name is taken, also by a link that leads nowhere.
+fn is_there(file: &Path) -> Result<bool, String> {
+    match fs::symlink_metadata(file) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("{}: {e}", file.display())),
     }
 }
 
@@ -79,12 +98,12 @@ fn handler(text: &str) -> Result<Handler, String> {
 /// # Errors
 /// It cannot be looked at. That is not the same as no hook.
 pub fn there(folder: &Path) -> Result<bool, String> {
-    let file = folder.join(".agents/hooks.json");
-    match fs::symlink_metadata(&file) {
-        Ok(_) => Ok(true),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(format!("{}: {e}", file.display())),
+    let agents = folder.join(".agents");
+    if !is_there(&agents)? {
+        return Ok(false);
     }
+    fs::read_dir(&agents).map_err(|e| format!("{}: {e}", agents.display()))?;
+    is_there(&agents.join("hooks.json"))
 }
 
 /// The input when the agent wants to run `line`. The fields are those of the documents; the values
@@ -106,10 +125,10 @@ fn call(line: &str) -> String {
 
 /// What an answer in the known form means.
 fn decided(Answer { decision, reason }: Answer) -> Said {
-    match decision.as_deref() {
-        Some("deny") => Said::Deny(reason),
-        None | Some("allow") => Said::NoObjection,
-        Some(other) => Said::NoAnswer(format!("decision {other}")),
+    match decision.as_str() {
+        "deny" => Said::Deny(reason),
+        "allow" => Said::NoObjection,
+        other => Said::NoAnswer(format!("decision {other}")),
     }
 }
 

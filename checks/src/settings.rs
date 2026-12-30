@@ -49,12 +49,75 @@ pub enum Said {
 }
 
 /// Words that run another command, or that open a block. Their rules are not read here.
-const WRAPPERS: [&str; 45] = [
-    "!", ".", "ash", "bash", "builtin", "busybox", "case", "chroot", "command", "csh", "dash",
-    "do", "doas", "elif", "else", "env", "eval", "exec", "export", "find", "fish", "for",
-    "function", "if", "ksh", "nice", "nohup", "parallel", "setsid", "sh", "source", "ssh",
-    "stdbuf", "su", "sudo", "tcsh", "then", "time", "timeout", "trap", "unshare", "until", "watch",
-    "while", "xargs",
+const WRAPPERS: [&str; 68] = [
+    "!",
+    ".",
+    "alias",
+    "ash",
+    "bash",
+    "builtin",
+    "busybox",
+    "bwrap",
+    "case",
+    "chroot",
+    "command",
+    "coproc",
+    "csh",
+    "dash",
+    "declare",
+    "do",
+    "doas",
+    "elif",
+    "else",
+    "entr",
+    "env",
+    "eval",
+    "exec",
+    "export",
+    "find",
+    "fish",
+    "flock",
+    "for",
+    "function",
+    "if",
+    "ionice",
+    "ksh",
+    "local",
+    "ltrace",
+    "nice",
+    "nohup",
+    "nsenter",
+    "parallel",
+    "pkexec",
+    "readonly",
+    "runuser",
+    "script",
+    "select",
+    "set",
+    "setpriv",
+    "setsid",
+    "sh",
+    "source",
+    "ssh",
+    "stdbuf",
+    "strace",
+    "su",
+    "sudo",
+    "systemd-run",
+    "taskset",
+    "tcsh",
+    "then",
+    "time",
+    "timeout",
+    "trap",
+    "typeset",
+    "unset",
+    "unshare",
+    "until",
+    "watch",
+    "while",
+    "xargs",
+    "zsh",
 ];
 
 /// Read a settings file.
@@ -83,13 +146,27 @@ fn words(rule: &str) -> Option<Vec<&str>> {
 fn plain(part: &str) -> Option<Vec<&str>> {
     let ours = |w: &&str| w.starts_with("WORKOUT_FILE=");
     let words: Vec<&str> = part.split_whitespace().skip_while(ours).collect();
-    let name = words.first()?.rsplit('/').next()?;
-    (!WRAPPERS.contains(&name) && !name.contains('=')).then_some(words)
+    let first = words.first()?;
+    let name = base(first);
+    let known = !name.is_empty() && !first.contains('=') && !WRAPPERS.contains(&name);
+    known.then_some(words)
+}
+
+/// A word without the folders in front of it.
+fn base(word: &str) -> &str {
+    word.rsplit('/').next().unwrap_or(word)
+}
+
+/// Whether the words of a rule stand in a command in their order, with a folder in front of one or
+/// with other words between them: `./workout -v purge` is near `workout purge`.
+fn is_near(command: &[&str], rule: &[&str]) -> bool {
+    let mut words = command.iter().map(|w| base(w));
+    rule.iter().all(|r| words.any(|w| w == base(r)))
 }
 
 /// A sign that means only itself, in a shell and in a rule. Quotes, redirects, `$`, `*` and the
 /// like are not read here.
-fn is_plain(c: char) -> bool {
+pub(crate) fn is_plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || "_-./=,+@%".contains(c)
 }
 
@@ -111,6 +188,18 @@ impl Settings {
         let squeezed = line.split_whitespace().collect::<Vec<_>>().join(" ");
         let mut rules = self.permissions.deny.iter().filter_map(|r| words(r));
         rules.any(|w| squeezed.contains(&w.join(" ")))
+    }
+
+    /// Whether this line has another spelling of a command that is denied or asked for. By the
+    /// documents no rule fits it, but it may do the same.
+    #[must_use]
+    pub fn is_near_a_guard(&self, line: &str) -> bool {
+        let Permissions { deny, ask, .. } = &self.permissions;
+        let near = |c: &Vec<&str>| {
+            let mut rules = deny.iter().chain(ask).filter_map(|r| words(r));
+            rules.any(|w| is_near(c, &w))
+        };
+        commands(line).is_some_and(|all| all.iter().any(near))
     }
 
     /// Deny goes before ask, and ask before allow. One command of a chain is enough to deny or to
@@ -146,6 +235,9 @@ impl Settings {
         }
         let all: Option<Vec<String>> = commands.iter().map(|c| hit(allow, c)).collect();
         let first = all.and_then(|rules| rules.into_iter().next());
+        if first.is_some() && self.is_near_a_guard(line) {
+            return Err(unclear());
+        }
         Ok(first.map_or(Said::Nothing, Said::Allow))
     }
 }
