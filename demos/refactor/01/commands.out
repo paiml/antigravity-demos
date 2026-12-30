@@ -1,0 +1,22 @@
+$ cargo build -q --locked -p checks > build.log 2>&1
+[exit 0]
+$ sha256sum legacy/src/main.rs
+49dd0630befff41aa5b15209c9c17a86f97cf1d5adda37dfc05e919611e17393  legacy/src/main.rs
+[exit 0]
+$ grep -n '^fn ' legacy/src/main.rs
+13:fn main() {
+44:fn do_log(args: Vec<String>) {
+182:fn do_show(args: Vec<String>) {
+341:fn do_week(args: Vec<String>) {
+536:fn do_best(args: Vec<String>) {
+698:fn do_import(args: Vec<String>) {
+831:fn do_purge(args: Vec<String>) {
+[exit 0]
+$ $CHECK map demos/refactor/01/map.md legacy/src/main.rs
+ok 7 functions, 5 risks
+[exit 0]
+$ sed 's/do_week/do_weak/' demos/refactor/01/map.md > wrong.md
+[exit 0]
+$ $CHECK map wrong.md legacy/src/main.rs
+RED not in the map: do_week | 341-534 | main | no
+[exit 1]
