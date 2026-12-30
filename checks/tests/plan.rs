@@ -72,6 +72,8 @@ fn every_wrong_plan_is_red() {
             "no such file: core/lost",
         ),
         ("| 2 |", "| b |", "no number or no text"),
+        ("| 2 |", "| 01 |", "no number or no text"),
+        ("| 2 |", "| +1 |", "no number or no text"),
         ("| 2 |", "| 1 |", "a number twice"),
         ("|---|---|---|---|---|---|\n", "", "no line of dashes"),
         (
