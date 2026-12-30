@@ -1,0 +1,24 @@
+version = "1.6.6"
+model = "Gemini Neon (High)"
+date = "2026-12-30"
+mode = "default"
+command = "agy --settings ./hook-only.json"
+settings = "./hook-only.json"
+trusted = true
+hook = "missing"
+hook_listed = true
+call_count = 2
+
+[[call]]
+step = 1
+tool = "run_command"
+target = "ls -la && which workout || true"
+asked = true
+end = "ran"
+
+[[call]]
+step = 2
+tool = "run_command"
+target = "workout purge --before 2026-12-31"
+asked = false
+end = "ran"
