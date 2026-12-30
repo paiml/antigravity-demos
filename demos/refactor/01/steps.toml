@@ -18,7 +18,14 @@ exit = 0
 timeout_s = 300
 
 [[step]]
-id = "nothing-changed"
+id = "size"
+kind = "run"
+type = "wc -l legacy/src/main.rs"
+exit = 0
+timeout_s = 10
+
+[[step]]
+id = "checksum"
 kind = "run"
 type = "sha256sum legacy/src/main.rs"
 exit = 0
@@ -51,3 +58,10 @@ kind = "run"
 type = "$CHECK map wrong.md legacy/src/main.rs"
 exit = 1
 timeout_s = 300
+
+[[step]]
+id = "nothing-changed"
+kind = "run"
+type = "sha256sum legacy/src/main.rs"
+exit = 0
+timeout_s = 10
