@@ -1,15 +1,15 @@
 # The old tool, its tests, the corrected plan, and a library whose rules are still to be moved in.
-ASK = cargo run -q --locked --manifest-path $(IN)/Cargo.toml -p $(TOOL) --
+ASK = cargo run -q --locked --manifest-path "$(IN)"/Cargo.toml -p "$(TOOL)" --
 
 include demos/refactor/03/start.mk
 
 .PHONY: start-04
 start-04: start-03
-	cp demos/refactor/03/plan-2.md $(TO)/plan.md
-	cp -R demos/refactor/04/core $(TO)/core
-	sed 's/^members = .*/members = ["legacy", "core"]/' Cargo.toml > $(TO)/Cargo.toml
-	printf '\n[dependencies]\nworkout-core = { path = "../core" }\n' >> $(TO)/legacy/Cargo.toml
-	cargo generate-lockfile -q --offline --manifest-path $(TO)/Cargo.toml
+	cp demos/refactor/03/plan-2.md "$(TO)"/plan.md
+	cp -R demos/refactor/04/core "$(TO)"/core
+	sed 's/^members = .*/members = ["legacy", "core"]/' Cargo.toml > "$(TO)"/Cargo.toml
+	printf '\n[dependencies]\nworkout-core = { path = "../core" }\n' >> "$(TO)"/legacy/Cargo.toml
+	cargo generate-lockfile -q --offline --manifest-path "$(TO)"/Cargo.toml
 
 # Two answers that a move can change without a word: a week without sessions,
 # and a data file with one byte that is not text.
