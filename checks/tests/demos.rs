@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const STEP: &str = "cat note; printf $WORD; exit 3";
-const OUT: &str = "$ cat note; printf $WORD; exit 3\nhello\nhi\n[exit 3]\n";
+const STEP: &str = "cat note; printf $CHECK; exit 3";
+const OUT: &str = "$ cat note; printf $CHECK; exit 3\nhello\nhi\n[exit 3]\n";
 
 /// A repository of its own with one demo in it, all of it staged.
 fn repo(name: &str, step: &str, out: &str) -> PathBuf {
@@ -13,7 +13,7 @@ fn repo(name: &str, step: &str, out: &str) -> PathBuf {
     fs::create_dir_all(&demo).expect("folder");
     let steps = format!(
         "schema_version = 1\ndemo = \"part-01\"\ntier = \"local\"\n[environment]\nnetwork = \"none\"\n\
-         workdir = \".\"\ncols = 100\nrows = 30\nenv = {{ WORD = \"hi\" }}\n[[step]]\nid = \"a\"\n\
+         workdir = \".\"\ncols = 100\nrows = 30\nenv = {{ CHECK = \"hi\" }}\n[[step]]\nid = \"a\"\n\
          kind = \"run\"\ntype = \"{step}\"\nexit = 3\ntimeout_s = 1\n"
     );
     fs::write(demo.join("steps.toml"), steps).expect("steps");
@@ -133,7 +133,28 @@ fn the_repository_of_a_hook_stays_as_it_is() {
         .env("GIT_WORK_TREE", &root);
     hook.env("GIT_INDEX_FILE", root.join(".git/index"))
         .env("TMPDIR", "/nowhere");
+    let objects = root.join("objects");
+    fs::create_dir(&objects).expect("folder");
+    hook.env("GIT_OBJECT_DIRECTORY", &objects);
+    hook.env(
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        root.join(".git/objects"),
+    );
     let done = hook.output().expect("checks");
     assert!(done.status.success(), "{done:?}");
     assert!(before == index(), "the index was written");
+    assert!(fs::read_dir(&objects).expect("folder").next().is_none());
+}
+
+#[test]
+fn a_link_as_the_temporary_folder_is_red() {
+    let step = "rm -r $TMPDIR; ln -s / $TMPDIR; exit 3";
+    let root = repo("temporary", step, OUT);
+    let steps = root.join("demos/part/01/steps.toml");
+    let text = fs::read_to_string(&steps).expect("steps");
+    let (_, first) = text.split_once("[[step]]").expect("a step");
+    fs::write(&steps, format!("{text}\n[[step]]{first}")).expect("steps");
+    git(&root, &["add", "-A"]);
+    let fault = check(&root).expect_err("a link");
+    assert!(fault.contains("temporary folder is a link"), "{fault}");
 }
