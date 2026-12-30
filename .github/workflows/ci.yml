@@ -26,7 +26,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-          persist-credentials: false
+          # As an expression: pmat takes a plain word behind this name for a secret.
+          persist-credentials: ${{ false }}
       - name: Install the tools, each checked against a sha256 that is written here
         run: |
           set -euo pipefail
@@ -52,3 +53,8 @@ jobs:
           TOOLS
       - name: Gate
         run: make gate
+      # Also in `make gate`. Typed out here, because pmat looks in this file for what the check runs.
+      - name: Comply
+        run: |
+          pmat query run --rebuild-index --limit 1
+          pmat comply check
