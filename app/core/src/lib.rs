@@ -3,3 +3,5 @@
 mod date;
 
 pub use date::Date;
+mod weight;
+pub use weight::{Unit, Weight};
