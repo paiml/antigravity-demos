@@ -112,33 +112,19 @@ fn judge(root: &Path, dir: &str, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Type every demo in `demos/<part>/<number>/` of one part. The number is how many there are.
-fn typed(root: &Path, part: &str) -> Result<usize, String> {
-    let numbers = folders(&root.join("demos").join(part))?;
-    for number in &numbers {
-        let name = format!("{part}-{number}");
-        judge(root, &format!("demos/{part}/{number}"), &name)
-            .map_err(|reason| format!("{name}: {reason}"))?;
-    }
-    Ok(numbers.len())
-}
-
-/// Type every demo of `part`.
+/// Type every demo in `demos/<part>/<number>/`.
 ///
 /// # Errors
 /// No demo, a stray file, a step with another exit code, or other output than `commands.out`.
-pub fn part(root: &Path, part: &str) -> Result<String, String> {
-    typed(root, part).map(|count| format!("ok {count} demos"))
-}
-
-/// Type every demo of every part.
-///
-/// # Errors
-/// As for one part.
 pub fn check(root: &Path) -> Result<String, String> {
     let mut count = 0;
     for part in folders(&root.join("demos"))? {
-        count += typed(root, &part)?;
+        for number in folders(&root.join("demos").join(&part))? {
+            let name = format!("{part}-{number}");
+            judge(root, &format!("demos/{part}/{number}"), &name)
+                .map_err(|reason| format!("{name}: {reason}"))?;
+            count += 1;
+        }
     }
     Ok(format!("ok {count} demos"))
 }

@@ -16,7 +16,7 @@ pub mod steps;
 
 use std::path::Path;
 
-const USAGE: &str = "usage: check contracts | demos [part] | hygiene | map <map> <source> | plan <plan> <folder> \
+const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
     | hook <folder> <command> | try <settings> <command> \
     | session <record> <call>...";
 
@@ -50,7 +50,6 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
 pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
         [name] => whole(root, name),
-        ["demos", part] => demos::part(root, part),
         ["map", map, source] => map::check(root, map, source),
         ["plan", plan, folder] => plan::check(root, plan, folder),
         _ => guard(root, args),
