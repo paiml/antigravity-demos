@@ -13,18 +13,35 @@ struct Function<'a> {
     body: Vec<&'a str>,
 }
 
+/// The name of the function that begins in this line, at the left border.
+fn begins(line: &str) -> Option<&str> {
+    line.strip_prefix("fn ")?.split('(').next()
+}
+
+/// What is wrong with a line. `inside` a function, or `open`: inside another item.
+fn fault(line: &str, inside: bool, open: bool) -> Option<&'static str> {
+    let words = format!(" {}", line.trim_start()).replace('\t', " ");
+    let whole = begins(line).is_some_and(|n| n.chars().all(is_name)) && !line.ends_with('}');
+    if words.contains(" fn ") && (inside || !whole) {
+        return Some("a function that is not read here");
+    }
+    // A `}` in a text can look like the end of a function; then the real end stands alone.
+    (line == "}" && !inside && !open).then_some("an end without a beginning")
+}
+
 /// The functions of a file in the layout of rustfmt: they begin and end at the left border.
 /// A function in another form is an error, so none is left out without a word.
 fn functions(source: &str) -> Result<Vec<Function<'_>>, String> {
     let mut found: Vec<Function> = Vec::new();
-    let mut inside = false;
+    let (mut inside, mut open) = (false, false);
     for (i, line) in source.lines().enumerate() {
-        let name = line.strip_prefix("fn ").and_then(|l| l.split('(').next());
-        let whole = name.is_some_and(|n| n.chars().all(is_name)) && !line.ends_with('}');
-        if format!(" {}", line.trim_start()).contains(" fn ") && (inside || !whole) {
-            return Err(format!("line {}: a function that is not read here", i + 1));
+        if let Some(fault) = fault(line, inside, open) {
+            return Err(format!("line {}: {fault}", i + 1));
         }
-        if let Some(name) = name {
+        if !line.is_empty() && !line.starts_with(char::is_whitespace) {
+            open = !inside && line.ends_with('{');
+        }
+        if let Some(name) = begins(line) {
             inside = true;
             let body = Vec::new();
             found.push(Function {
@@ -80,18 +97,34 @@ fn row(function: &Function, all: &[Function]) -> String {
     )
 }
 
-/// One row, without the outer bars and the marks for code.
-fn plain(row: &str) -> String {
-    let cells = row.trim_matches('|').replace('`', "");
-    let cells: Vec<&str> = cells.split('|').map(str::trim).collect();
-    cells.join(" | ")
+/// The cells of a row, without the marks for code. A bar inside a cell is written `\|`.
+fn cells(row: &str) -> Vec<String> {
+    let row = row.replace('`', "").replace("\\|", "\0");
+    let row = row.strip_prefix('|').unwrap_or(&row);
+    let row = row.strip_suffix('|').unwrap_or(row);
+    row.split('|')
+        .map(|cell| cell.trim().replace('\0', "\\|"))
+        .collect()
 }
 
-/// The rows of a table, if a line of dashes stands below its head.
+/// One row in the form in which rows are compared.
+fn plain(row: &str) -> String {
+    cells(row).join(" | ")
+}
+
+/// Whether a cell holds dashes and nothing else, but for a `:` at an end.
+fn dashes(cell: &str) -> bool {
+    let bare = cell.strip_prefix(':').unwrap_or(cell);
+    let bare = bare.strip_suffix(':').unwrap_or(bare);
+    !bare.is_empty() && bare.chars().all(|c| c == '-')
+}
+
+/// The rows of a table, if a line of dashes stands below its head, with as many cells.
 fn below<'a, 'b>(block: &'b [&'a str]) -> Option<&'b [&'a str]> {
-    let (line, rows) = block.get(1..)?.split_first()?;
-    let dashes = line.contains("--") && line.chars().all(|c| "|-: ".contains(c));
-    dashes.then_some(rows)
+    let (head, rest) = block.split_first()?;
+    let (line, rows) = rest.split_first()?;
+    let line = cells(line);
+    (line.len() == cells(head).len() && line.iter().all(|c| dashes(c))).then_some(rows)
 }
 
 /// The rows under the table head `head`, or none if there is no such table.
@@ -100,13 +133,17 @@ fn below<'a, 'b>(block: &'b [&'a str]) -> Option<&'b [&'a str]> {
 /// alone is an error. So is a second table with this head, or the same row twice.
 fn table(text: &str, head: &str) -> Result<BTreeSet<String>, String> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let bare = |l: &&&str| l.contains("-|") && !l.starts_with('|');
+    if let Some(line) = lines.iter().find(bare) {
+        return Err(format!("a table without a bar at the left: {line}"));
+    }
     let mut found = Vec::new();
     for block in lines.split(|l| !l.starts_with('|')) {
         let Some(first) = block.first() else {
             continue;
         };
         let rows = below(block).ok_or_else(|| format!("no line of dashes below: {first}"))?;
-        if *first == head {
+        if plain(first) == plain(head) {
             found.push(rows);
         }
     }
@@ -126,10 +163,7 @@ fn stands(risk: &str, source: &str) -> bool {
         let text = text.replace("\\|", "|"); // a bar in a table can be written so
         text.split_whitespace().collect::<String>()
     };
-    let Some((line, rest)) = risk.split_once(" | ") else {
-        return false;
-    };
-    let Some((code, told)) = rest.rsplit_once(" | ") else {
+    let [line, code, told] = risk.split(" | ").collect::<Vec<_>>()[..] else {
         return false;
     };
     let line = line

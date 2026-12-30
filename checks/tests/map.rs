@@ -24,7 +24,7 @@ const MAP: &str = "\
 
 | line | code | risk |
 |---|---|---|
-| 4 | `if ready || !ready` | always true |
+| 4 | `if ready \\|\\| !ready` | always true |
 | 10 | `fs::write` | the result is not read |
 ";
 
@@ -70,7 +70,37 @@ fn every_wrong_map_is_red() {
             "not in that line: 10",
         ),
         ("| always true |", "| |", "not in that line: 4"),
-        ("ready || !ready`", "ready | !ready`", "not in that line: 4"),
+        (
+            "ready \\|\\| !ready`",
+            "ready \\| !ready`",
+            "not in that line: 4",
+        ),
+        // Bars that are not marked make more cells, so an empty risk cannot hide behind them.
+        (
+            "ready \\|\\| !ready` | always true |",
+            "ready || !ready` ||",
+            "not in that line: 4",
+        ),
+        (
+            "ready \\|\\| !ready`",
+            "ready || !ready`",
+            "not in that line: 4",
+        ),
+        (
+            "# Map\n",
+            "|  line | code | risk |\n|---|---|---|\n",
+            "two tables",
+        ),
+        (
+            "# Map\n",
+            "line | code | risk\n---|---|---\n",
+            "without a bar at the left",
+        ),
+        (
+            "risk |\n|---|---|---|",
+            "risk |\n|---|",
+            "no line of dashes below: | line",
+        ),
         ("| line |", "| row |", "no function or no risk"),
         (
             "risk |\n|---|---|---|\n",
@@ -85,7 +115,7 @@ fn every_wrong_map_is_red() {
         ),
         (
             "| 10 |",
-            "| 4 | `if ready || !ready` | always true |\n| 10 |",
+            "| 4 | `if ready \\|\\| !ready` | always true |\n| 10 |",
             "twice: | 4",
         ),
     ] {
@@ -130,6 +160,7 @@ fn a_function_in_another_form_is_red() {
     for (from, to) in [
         ("fn save()", "pub fn save()"),
         ("fn save()", "fn save<T>()"),
+        ("fn save()", "fn\tsave()"),
         (
             "fn save() {\n    fs::write(\"log\", \"\");\n}",
             "fn save() {}",
@@ -141,4 +172,13 @@ fn a_function_in_another_form_is_red() {
         let fault = check("other", MAP, &source).expect_err(to);
         assert!(fault.contains("not read here"), "{to}: {fault}");
     }
+}
+
+#[test]
+fn an_end_inside_a_text_is_red() {
+    let source = SOURCE.replace("        save();", "        r\"\n}\n\";\n        save();");
+    let fault = check("text", MAP, &source).expect_err("a text");
+    assert!(fault.contains("an end without a beginning"), "{fault}");
+    let more = format!("{SOURCE}\nstruct Row {{\n    kg: f64,\n}}\n");
+    assert!(check("struct", MAP, &more).is_ok());
 }
