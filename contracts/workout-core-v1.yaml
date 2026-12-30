@@ -1,0 +1,56 @@
+metadata:
+  version: 1.0.0
+  kind: pattern
+  created: '2026-12-30'
+  author: Pragmatic AI Labs
+  description: The rules of the training log
+  references: [The international pound of 1959 is 0.45359237 kg]
+equations:
+  week_total:
+    formula: 'total(w) = sum over s in w of sets(s) * reps(s) * kg(s), kg(x lb) = 0.45359237 * x'
+    domain: the sessions of one week, each in kilograms or pounds
+    codomain: kilograms, 0 or more
+    invariants: [a pound never counts as a kilogram, a week runs from Monday to Sunday]
+  best:
+    formula: 'best(e) = the first s by date with kg(s) = max over t of e of kg(t)'
+    domain: the sessions of one exercise
+    codomain: one session of that exercise
+    invariants: [weights are compared in kilograms]
+  purge:
+    formula: 'purge(log, d) = [s in log if date(s) >= d]'
+    domain: a log and a date
+    codomain: a log
+    invariants: [the day itself is kept, the order is kept]
+proof_obligations:
+  - type: invariant
+    property: Weights are added and compared in kilograms
+    formal: 'forall s, moved(s) = sets(s) * reps(s) * kg(s)'
+    applies_to: week_total
+falsification_tests:
+  - id: FALSIFY-WKT-001
+    rule: A pound never counts as a kilogram
+    prediction: a week with 3 x 8 x 135 lb adds 1469.6 kg for it, not 3240
+    test: cargo test -p workout-core --test log a_week_adds_up_in_kilos -- --exact
+    if_fails: The total of a week is too high as soon as one session is in pounds
+  - id: FALSIFY-WKT-002
+    rule: The heavier weight wins, not the larger number
+    prediction: 82.5 kg beats 175 lb
+    test: cargo test -p workout-core --test log best_compares_in_kilos -- --exact
+    if_fails: A personal best is wrong when units are mixed
+  - id: FALSIFY-WKT-003
+    rule: A week runs from Monday to Sunday, over the end of a month and a year
+    prediction: 31 December 2024 is in the week of 30 December
+    test: cargo test -p workout-core --test date a_week_runs_from_monday_to_sunday -- --exact
+    if_fails: Sessions are counted in the wrong week
+  - id: FALSIFY-WKT-004
+    rule: A purge deletes only what is older than the date
+    prediction: a session on the day itself is still there
+    test: cargo test -p workout-core --test log a_purge_keeps_the_day_itself -- --exact
+    if_fails: A purge deletes a day too many
+qa_gate:
+  id: F-WKT-001
+  name: The rules of the log
+  description: Units, weeks, bests and purges
+  checks: [FALSIFY-WKT-001, FALSIFY-WKT-002, FALSIFY-WKT-003, FALSIFY-WKT-004]
+  pass_criteria: All four falsification tests pass
+  falsification: Count a pound as a kilogram
