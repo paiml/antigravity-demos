@@ -5,7 +5,7 @@
 
 use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
-use crate::settings::{self, Mode, Said, Settings, ToolPermission};
+use crate::settings::{self, Mode, Said, Settings, ToolPermission, is_plain};
 use std::fs;
 use std::path::Path;
 
@@ -15,10 +15,10 @@ fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
     let asked = record.command.split_whitespace().any(|w| w == "--sandbox");
     let wanted = settings.enable_terminal_sandbox || asked;
     let line = record.sandbox_line.as_deref().unwrap_or("Sandbox Mode off");
-    let words: Vec<&str> = line.split_whitespace().take(3).collect();
-    let on = match words[..] {
-        ["Sandbox", "Mode", "on"] => true,
-        ["Sandbox", "Mode", "off"] => false,
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let on = match words.join(" ").as_str() {
+        "Sandbox Mode on" | "Sandbox Mode on (overridden by --sandbox)" => true,
+        "Sandbox Mode off" => false,
         _ => return Err(format!("not the line of the sandbox: {line}")),
     };
     if wanted == on {
@@ -30,18 +30,25 @@ fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
 /// Whether this is one day, and one that a calendar has.
 fn is_day(text: &str) -> bool {
     let day = text.parse::<toml::value::Datetime>();
-    day.is_ok_and(|d| d.date.is_some() && d.time.is_none() && d.offset.is_none())
+    text.starts_with("20")
+        && day.is_ok_and(|d| d.date.is_some() && d.time.is_none() && d.offset.is_none())
 }
 
-/// Whether the record names a file beside it, and `agy` was started with that file.
+/// Whether the settings file lies beside the record.
+fn is_beside(settings: &str) -> bool {
+    let name = settings.trim_start_matches("./");
+    !name.is_empty() && name != ".." && !name.contains('/')
+}
+
+/// Whether `agy` was started with that file and no other. A command with a quote in it could hide
+/// these words in a prompt, so it is not read here.
 fn starts_with_settings(record: &Record) -> bool {
-    let words: Vec<&str> = record.command.split_whitespace().collect();
-    let name = record.settings.trim_start_matches("./");
-    let beside = !name.is_empty() && name != ".." && !name.contains('/');
-    beside
-        && words
-            .windows(2)
-            .any(|w| w == ["--settings", &record.settings])
+    let words: Vec<&str> = record.command.split(' ').collect();
+    let named = words.iter().filter(|w| w.starts_with("--settings"));
+    let pair = ["--settings", record.settings.as_str()];
+    named.count() == 1
+        && words.windows(2).any(|w| w == pair)
+        && record.command.chars().all(|c| c == ' ' || is_plain(c))
 }
 
 /// Whether the calls are numbered from 1 without a gap, and are as many as the recording has.
@@ -176,14 +183,44 @@ fn bears_out(said: &hooks::Said, call: &Call, record: &Record) -> bool {
     }
 }
 
+/// Whether the hook beside the record answers, or does not, as the record says. This is asked also
+/// when the session ran no command.
+fn hook_is_as_told(record: &Record, folder: &Path) -> Result<(), String> {
+    if record.hook == Hook::None {
+        return Ok(());
+    }
+    let said = hooks::ask(folder, "true")?;
+    let silent = matches!(said, hooks::Said::NoAnswer(_));
+    let not = || format!("does not fit the record: {}", hooks::text(&said));
+    (silent == (record.hook == Hook::Missing))
+        .then_some(())
+        .ok_or_else(not)
+}
+
+/// Whether the target can be read: a space around it would hide a path that leaves the folder. Only
+/// a command can ask to leave the sandbox.
+fn is_clear(call: &Call, settings: &Settings) -> Result<(), String> {
+    let target = &call.target;
+    if target.is_empty() || target.trim() != target {
+        return Err(format!(
+            "a call without a target, or with a space around it: {target}"
+        ));
+    }
+    if call.bypass && call.tool != Tool::RunCommand {
+        return Err(format!("only a command can leave the sandbox: {target}"));
+    }
+    let free = call.tool == Tool::RunCommand && call.end != End::Hook && !call.asked;
+    if free && settings.said(target) == Ok(Said::Nothing) && settings.is_near_a_guard(target) {
+        return Err(format!("another spelling of a guarded command: {target}"));
+    }
+    Ok(())
+}
+
 /// Ask the hook that lies beside the record. A record can say that it works, or that it stopped a
 /// call, only if the program answers so.
 fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String> {
     let target = &call.target;
-    if target.trim().is_empty() {
-        return Err("a call without a target".to_string());
-    }
-    if record.hook == Hook::None || call.tool != Tool::RunCommand {
+    if call.tool != Tool::RunCommand || record.hook == Hook::None {
         return Ok(());
     }
     let said = hooks::ask(folder, target)?;
@@ -213,12 +250,17 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     let path = root.join(file);
     let read = |p: &Path| fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
     let record: Record = toml::from_str(&read(&path)?).map_err(|e| e.to_string())?;
+    if !is_beside(&record.settings) {
+        return Err("wrong or missing: settings beside the record".to_string());
+    }
     let settings = settings::read(&read(&path.with_file_name(&record.settings))?)?;
     let folder = path.parent().unwrap_or(root);
     let has_hook = hooks::there(folder)?;
     head(&record, &settings, has_hook)?;
     let sandbox = sandbox(&record, &settings)?;
+    hook_is_as_told(&record, folder)?;
     for call in &record.calls {
+        is_clear(call, &settings)?;
         fits(call, &record, &settings, sandbox)?;
         hook_agrees(call, &record, folder)?;
     }
