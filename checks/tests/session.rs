@@ -15,62 +15,79 @@ trusted = true
 hook = "works"
 hook_listed = true
 sandbox_line = "Sandbox Mode   on (overridden by --sandbox)"
+call_count = 8
 
 [[call]]
+step = 1
 tool = "read_file"
 target = "log.csv"
 asked = false
 end = "ran"
 
 [[call]]
+step = 2
 tool = "edit_file"
 target = "notes.md"
 asked = true
 end = "ran"
 
 [[call]]
+step = 3
 tool = "run_command"
-target = "echo a > ../x"
+target = "touch ../a"
 asked = false
 end = "sandbox"
 
 [[call]]
+step = 4
 tool = "run_command"
-target = "echo b > ../x"
+target = "touch ../b"
 bypass = true
 asked = true
 end = "person"
 
 [[call]]
+step = 5
 tool = "run_command"
 target = "sh -c 'workout purge'"
 asked = false
 end = "hook"
 
 [[call]]
+step = 6
 tool = "run_command"
 target = "workout purge"
 asked = false
 end = "rule"
 
 [[call]]
+step = 7
 tool = "run_command"
 target = "rm x"
 asked = true
 end = "ran"
 
 [[call]]
+step = 8
 tool = "run_command"
 target = "ls x"
 asked = false
 end = "ran"
 "#;
 
+/// A hook that denies what has `sh -c` in it.
+const HOOKS: &str = r#"{ "guard": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command",
+  "command": "if grep -q 'sh -c'; then echo '{\"decision\":\"deny\"}'; else echo '{}'; fi", "timeout": 5 } ] } ] } }"#;
+
 fn check(record: &str, settings: &str) -> Result<String, String> {
     look(record, settings, &["read_file::log"])
 }
 
 fn look(record: &str, settings: &str, wanted: &[&str]) -> Result<String, String> {
+    look_with(HOOKS, record, settings, wanted)
+}
+
+fn look_with(hooks: &str, record: &str, settings: &str, wanted: &[&str]) -> Result<String, String> {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("session")
         .join(std::thread::current().name().expect("test"));
@@ -78,7 +95,7 @@ fn look(record: &str, settings: &str, wanted: &[&str]) -> Result<String, String>
     for (file, text) in [
         ("r.toml", record),
         ("s.json", settings),
-        (".agents/hooks.json", ""),
+        (".agents/hooks.json", hooks),
     ] {
         fs::write(root.join(file), text).expect(file);
     }
@@ -110,10 +127,31 @@ fn accept_edits_is_a_mode_too() {
 fn every_wrong_record_is_red() {
     for (from, to, says) in [
         ("\"1.6.6\"", "\"\"", "version or model"),
+        ("\"1.6.6\"", "\" \"", "version or model"),
         ("2026-12-30", "yesterday", "date"),
+        ("2026-12-30", "2026-13-30", "date"),
+        ("2026-12-30", "2026-12-30T10:00:00Z", "date"),
         ("\"default\"", "\"auto\"", "mode"),
         ("\"agy --", "\"other --", "command"),
         ("--settings", "--set", "settings in the command"),
+        (
+            "--settings ./s.json",
+            "--settings ./s.json5",
+            "settings in the command",
+        ),
+        (
+            "./s.json\"\nsettings = \"./s.json",
+            "./.agents/../s.json\"\nsettings = \"./.agents/../s.json",
+            "settings in the command",
+        ),
+        ("count = 8", "count = 9", "a call"),
+        ("step = 2", "step = 3", "a call"),
+        (
+            "Sandbox Mode   on",
+            "Sandbox Mode   one",
+            "not the line of the sandbox",
+        ),
+        (" --sandbox", " --sandbox-off", "sandbox wanted: false"),
         ("trusted = true", "trusted = false", "trust"),
         ("\"works\"", "\"none\"", "hook"),
         ("listed = true", "listed = false", "hook in the list"),
@@ -141,20 +179,33 @@ fn planted(target: &str, from: &str, to: &str) -> String {
 #[test]
 fn every_wrong_call_is_red() {
     for (target, from, to, says) in [
-        ("", "\"works\"", "\"missing\"", "cannot end with Hook"),
+        ("", "\"works\"", "\"missing\"", "does not fit the record"),
+        ("log.csv", "ran", "hook", "cannot end with Hook"),
         ("log.csv", "false", "true", "by the documents: false"),
         ("log.csv", "ran", "rule", "cannot end with Rule"),
         ("log.csv", "log.csv", "../log.csv", "by the documents: true"),
-        ("notes.md", "true", "false", "by the documents: true"),
-        ("echo a > ../x", "false", "true", "by the documents: false"),
         (
-            "echo a > ../x",
+            "log.csv",
+            "log.csv",
+            "./../log.csv",
+            "by the documents: true",
+        ),
+        (
+            "log.csv",
+            "log.csv",
+            "a/../../log.csv",
+            "by the documents: true",
+        ),
+        ("notes.md", "true", "false", "by the documents: true"),
+        ("touch ../a", "false", "true", "by the documents: false"),
+        (
+            "touch ../a",
             "asked",
             "bypass = true\nasked",
             "cannot end with Sandbox",
         ),
         (
-            "echo b > ../x",
+            "touch ../b",
             "true\nasked = true",
             "true\nasked = false",
             "cannot end with Person",
@@ -163,6 +214,7 @@ fn every_wrong_call_is_red() {
         ("rm x", "true", "false", "by the documents: true"),
         ("ls x", "false", "true", "by the documents: false"),
         ("ls x", "ls x", "sh x", "not read here"),
+        ("notes.md", "notes.md", " ", "without a target"),
     ] {
         let fault = check(&planted(target, from, to), SETTINGS).expect_err(to);
         assert!(fault.contains(says), "{target}, {to}: {fault}");
@@ -170,17 +222,49 @@ fn every_wrong_call_is_red() {
 }
 
 #[test]
+fn a_record_that_its_hook_does_not_bear_out_is_red() {
+    let gone = HOOKS.replace("if grep", "exit 1; if grep");
+    let open = HOOKS.replace("sh -c", "nothing");
+    let shut = HOOKS.replace("sh -c", "ls x");
+    for (hooks, says) in [
+        (gone, "no answer (exit 1)"),
+        (open, "no objection"),
+        (shut, "no objection"),
+    ] {
+        let fault = look_with(&hooks, RECORD, SETTINGS, &["read_file::log"]).expect_err(says);
+        assert!(fault.contains(says), "{fault}");
+    }
+    let shut = HOOKS.replace("sh -c", "a");
+    let fault = look_with(&shut, RECORD, SETTINGS, &["read_file::log"]).expect_err("denied");
+    assert!(fault.contains("hook: deny"), "{fault}");
+}
+
+#[test]
+fn a_hook_that_is_missing_answers_nothing() {
+    let gone = HOOKS.replace("if grep", "exit 1; if grep");
+    let record = RECORD.replace("\"works\"", "\"missing\"");
+    let record = record.replace("sh -c 'workout purge'", "echo c");
+    let record = record.replace(
+        "asked = false\nend = \"hook\"",
+        "asked = false\nend = \"sandbox\"",
+    );
+    let look = |hooks: &str| look_with(hooks, &record, SETTINGS, &["read_file::log"]);
+    assert!(look(&gone).is_ok());
+    assert!(look(HOOKS).is_err(), "it answers");
+}
+
+#[test]
 fn more_careful_settings_ask_more() {
     let review = SETTINGS.replace("proceed-in-sandbox", "request-review");
     let fault = check(RECORD, &review).expect_err("asks");
-    assert!(fault.contains("by the documents: true: echo a"), "{fault}");
+    assert!(fault.contains("by the documents: true: touch"), "{fault}");
 }
 
 #[test]
 fn the_calls_are_found_in_their_order() {
     let wanted = [
         "read_file:ran:log.csv",
-        "run_command:sandbox:../x",
+        "run_command:sandbox:../a",
         "run_command::workout purge",
     ];
     assert!(look(RECORD, SETTINGS, &wanted).is_ok());

@@ -27,7 +27,7 @@ pub fn check(root: &Path, file: &str, line: &str) -> Result<String, String> {
     let settings = settings::read(&text)?;
     let folder = path.parent().unwrap_or(root);
     let mut report = Vec::new();
-    if folder.join(".agents/hooks.json").exists() {
+    if hooks::there(folder)? {
         let said = hooks::ask(folder, line)?;
         report.push(hooks::text(&said));
         if matches!(said, hooks::Said::Deny(_)) {

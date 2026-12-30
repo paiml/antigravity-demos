@@ -30,15 +30,21 @@ fn writes(folder: &Path, file: &str) -> bool {
         .components()
         .all(|part| matches!(part, std::path::Component::Normal(_)));
     let new = file == "core/Cargo.toml" || file.starts_with("core/") && file.ends_with(".rs");
-    inside && (new || folder.join(file).is_file())
+    let real = |path: &Path| fs::canonicalize(path).unwrap_or_default();
+    let to = real(&folder.join(file)); // a link can lead out of the folder
+    let there = to.is_file() && to.starts_with(real(folder));
+    inside && (new || there)
 }
 
 /// What is wrong with one step.
 fn fault(row: &str, known: &Known) -> Option<String> {
     let cells: Vec<&str> = row.split(" | ").collect();
-    let [_, _, functions, files, changes, tests] = cells[..] else {
+    let [step, what, functions, files, changes, tests] = cells[..] else {
         return Some("not six cells".to_string());
     };
+    if step.is_empty() || what.is_empty() {
+        return Some("no number or no text".to_string());
+    }
     let function = |name: &str| name == "-" || known.functions.contains(&name);
     let file = |name: &str| writes(known.folder, name);
     let test = |name: &str| name == "all" || known.tests.contains(&name);
@@ -65,10 +71,13 @@ pub fn check(root: &Path, plan: &str, folder: &str) -> Result<String, String> {
     let pins = read(&Path::new(folder).join("legacy/tests/pins.rs"))?;
     let known = Known {
         folder: &root.join(folder),
-        functions: names(&source),
+        functions: names(&source)?,
         tests: tests(&pins),
     };
-    let steps = table(&plan, HEAD);
+    let steps = table(&plan, HEAD)?;
+    if known.functions.is_empty() || known.tests.is_empty() {
+        return Err("no function or no test in the code".to_string());
+    }
     if steps.is_empty() {
         return Err("no step".to_string());
     }
