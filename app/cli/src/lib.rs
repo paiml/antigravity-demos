@@ -1,6 +1,7 @@
 //! The commands: read the words and the data file, ask `workout-core`, print the answer.
 
 pub mod args;
+mod print;
 
 use args::Args;
 use std::fs;
@@ -11,6 +12,7 @@ const USAGE: &str = "\
 usage:
   workout log <exercise> --sets 5x5 --kg 80 --on <date>
   workout log <exercise> --sets 5x5 --lb 175 --on <date>
+  workout show <exercise> [--json]
 ";
 
 /// Why a command did not work. Code 1 is a problem with the data, code 2 with the command line.
@@ -41,7 +43,7 @@ type Answer = Result<String, Fault>;
 /// A command gets the words behind its name, and the data file.
 type Command = fn(&[String], &str) -> Answer;
 
-const COMMANDS: &[(&str, Command)] = &[("log", log)];
+const COMMANDS: &[(&str, Command)] = &[("log", log), ("show", show)];
 
 /// Run one command on the data file. Gives the text to print.
 ///
@@ -104,4 +106,16 @@ fn log(words: &[String], file: &str) -> Answer {
     log.add(session);
     save(&log, file)?;
     Ok(answer)
+}
+
+fn show(words: &[String], file: &str) -> Answer {
+    let args = Args::read(words, &["name", "--json"])?;
+    let name = exercise(args.name()).map_err(Fault::usage)?;
+    let log = load(file)?;
+    let print = if args.has("--json") {
+        print::history_json
+    } else {
+        print::history
+    };
+    Ok(print(&name, &log.history(&name)))
 }
