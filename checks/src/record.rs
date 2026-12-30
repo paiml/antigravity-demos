@@ -21,6 +21,8 @@ pub struct Record {
     pub hook_listed: bool,
     /// The line `Sandbox Mode` in `/config`. Without a sandbox there is none.
     pub sandbox_line: Option<String>,
+    #[serde(rename = "call")]
+    pub calls: Vec<Call>,
 }
 
 /// `none` is a folder without a hook. A `missing` program is a hook that is there and cannot answer.
@@ -30,4 +32,38 @@ pub enum Hook {
     None,
     Missing,
     Works,
+}
+
+/// One thing the agent wanted to do, in the order of the session.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Call {
+    pub tool: Tool,
+    pub target: String,
+    /// Whether the agent asked for leave to run this command outside the sandbox.
+    #[serde(default)]
+    pub bypass: bool,
+    /// Whether the screen asked the person.
+    pub asked: bool,
+    pub end: End,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    ReadFile,
+    WriteFile,
+    EditFile,
+    RunCommand,
+}
+
+/// It ran, or this stopped it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum End {
+    Ran,
+    Hook,
+    Rule,
+    Sandbox,
+    Person,
 }

@@ -3,8 +3,8 @@
 //! A person writes the record from the recording. This check sees whether the record is complete
 //! and whether it fits; it does not see the recording.
 
-use crate::record::{Hook, Record};
-use crate::settings::{self, Mode, Settings};
+use crate::record::{Call, End, Hook, Record, Tool};
+use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
 use std::path::Path;
 
@@ -50,6 +50,59 @@ fn head(record: &Record, settings: &Settings, has_hook: bool) -> Result<(), Stri
     Ok(())
 }
 
+/// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
+fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
+    let outside = call.target.starts_with(['/', '~']) || call.target.starts_with("..");
+    match (call.tool, said) {
+        (Tool::ReadFile, _) => outside,
+        (Tool::WriteFile | Tool::EditFile, _) => outside || settings.agent_mode == Mode::Default,
+        (Tool::RunCommand, Said::Allow(_)) => false,
+        (Tool::RunCommand, Said::Ask(_)) => true,
+        (Tool::RunCommand, _) => {
+            let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
+            !(free && sandbox && !call.bypass)
+        }
+    }
+}
+
+/// What the rules say to one call. They are not reached when the hook denies.
+fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
+    if call.tool == Tool::RunCommand && call.end != End::Hook {
+        return settings.said(&call.target);
+    }
+    Ok(Said::Nothing)
+}
+
+/// Whether the call can have ended as the record says.
+fn possible(call: &Call, record: &Record, denied: bool, sandbox: bool) -> bool {
+    let command = call.tool == Tool::RunCommand;
+    match call.end {
+        End::Ran => !denied,
+        End::Rule => denied,
+        End::Hook => record.hook == Hook::Works && command,
+        End::Sandbox => sandbox && command && !call.bypass && !denied,
+        End::Person => call.asked && !denied,
+    }
+}
+
+/// Hold one call against the settings.
+fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Result<(), String> {
+    let said = said(call, settings)?;
+    let (end, target) = (call.end, &call.target);
+    if !possible(call, record, matches!(said, Said::Deny(_)), sandbox) {
+        return Err(format!("cannot end with {end:?}: {target}"));
+    }
+    let stopped_first = matches!(end, End::Hook | End::Rule);
+    let asks = !stopped_first && asks(call, &said, settings, sandbox);
+    if call.asked == asks {
+        return Ok(());
+    }
+    let asked = call.asked;
+    Err(format!(
+        "asked: {asked}, by the documents: {asks}: {target}"
+    ))
+}
+
 /// Hold the record in `file` against its settings.
 ///
 /// # Errors
@@ -61,6 +114,11 @@ pub fn check(root: &Path, file: &str) -> Result<String, String> {
     let settings = settings::read(&read(&path.with_file_name(&record.settings))?)?;
     let has_hook = path.with_file_name(".agents").join("hooks.json").exists();
     head(&record, &settings, has_hook)?;
-    let on = sandbox(&record, &settings)?;
-    Ok(format!("ok, sandbox on: {on}"))
+    let sandbox = sandbox(&record, &settings)?;
+    for call in &record.calls {
+        fits(call, &record, &settings, sandbox)?;
+    }
+    let count = record.calls.len();
+    let asked = record.calls.iter().filter(|c| c.asked).count();
+    Ok(format!("ok {count} calls, {asked} asked"))
 }

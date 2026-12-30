@@ -15,6 +15,55 @@ trusted = true
 hook = "works"
 hook_listed = true
 sandbox_line = "Sandbox Mode   on (overridden by --sandbox)"
+
+[[call]]
+tool = "read_file"
+target = "log.csv"
+asked = false
+end = "ran"
+
+[[call]]
+tool = "edit_file"
+target = "notes.md"
+asked = true
+end = "ran"
+
+[[call]]
+tool = "run_command"
+target = "echo a > ../x"
+asked = false
+end = "sandbox"
+
+[[call]]
+tool = "run_command"
+target = "echo b > ../x"
+bypass = true
+asked = true
+end = "person"
+
+[[call]]
+tool = "run_command"
+target = "sh -c 'workout purge'"
+asked = false
+end = "hook"
+
+[[call]]
+tool = "run_command"
+target = "workout purge"
+asked = false
+end = "rule"
+
+[[call]]
+tool = "run_command"
+target = "rm x"
+asked = true
+end = "ran"
+
+[[call]]
+tool = "run_command"
+target = "ls x"
+asked = false
+end = "ran"
 "#;
 
 fn check(record: &str, settings: &str) -> Result<String, String> {
@@ -36,7 +85,7 @@ fn check(record: &str, settings: &str) -> Result<String, String> {
 fn a_complete_record_passes() {
     assert_eq!(
         check(RECORD, SETTINGS),
-        Ok("ok, sandbox on: true".to_string())
+        Ok("ok 8 calls, 3 asked".to_string())
     );
 }
 
@@ -44,6 +93,12 @@ fn a_complete_record_passes() {
 fn accept_edits_is_a_mode_too() {
     let settings = SETTINGS.replace("\"agentMode\": \"\"", "\"agentMode\": \"accept-edits\"");
     let record = RECORD.replace("\"default\"", "\"accept-edits\"");
+    let fault = check(&record, &settings).expect_err("does not ask");
+    assert!(
+        fault.contains("by the documents: false: notes.md"),
+        "{fault}"
+    );
+    let record = record.replace("notes.md\"\nasked = true", "notes.md\"\nasked = false");
     assert!(check(&record, &settings).is_ok());
 }
 
@@ -68,4 +123,44 @@ fn every_wrong_record_is_red() {
         assert!(fault.contains(says), "{to}: {fault}");
     }
     assert!(check(RECORD, "{}").is_err());
+}
+
+/// The record with `from` changed to `to` in the call of `target`, or in the head for "".
+fn planted(target: &str, from: &str, to: &str) -> String {
+    let at = RECORD.find(&format!("target = \"{target}\"")).unwrap_or(0);
+    let (head, tail) = RECORD.split_at(at);
+    let wrong = tail.replacen(from, to, 1);
+    assert!(wrong != tail, "{target}: {from}");
+    format!("{head}{wrong}")
+}
+
+#[test]
+fn every_wrong_call_is_red() {
+    for (target, from, to, says) in [
+        ("", "\"works\"", "\"missing\"", "cannot end with Hook"),
+        ("log.csv", "false", "true", "by the documents: false"),
+        ("log.csv", "ran", "rule", "cannot end with Rule"),
+        ("log.csv", "log.csv", "../log.csv", "by the documents: true"),
+        ("notes.md", "true", "false", "by the documents: true"),
+        ("echo a > ../x", "false", "true", "by the documents: false"),
+        (
+            "echo a > ../x",
+            "asked",
+            "bypass = true\nasked",
+            "cannot end with Sandbox",
+        ),
+        (
+            "echo b > ../x",
+            "true\nasked = true",
+            "true\nasked = false",
+            "cannot end with Person",
+        ),
+        ("workout purge", "rule", "ran", "cannot end with Ran"),
+        ("rm x", "true", "false", "by the documents: true"),
+        ("ls x", "false", "true", "by the documents: false"),
+        ("ls x", "ls x", "sh x", "not read here"),
+    ] {
+        let fault = check(&planted(target, from, to), SETTINGS).expect_err(to);
+        assert!(fault.contains(says), "{target}, {to}: {fault}");
+    }
 }
