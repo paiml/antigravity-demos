@@ -1,0 +1,8 @@
+{
+  "agentMode": "",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": false,
+  "permissions": {
+    "allow": ["command(workout)"]
+  }
+}
