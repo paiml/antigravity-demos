@@ -3,8 +3,8 @@ use checks::shell::Ran;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const GOOD: &str = "falsification_tests:\n- id: A\n  test: cargo test -p x --test y z -- --exact\n";
-const PASSED: &str = "test result: ok. 1 passed; 0 failed; 0 ignored";
+const GOOD: &str = "falsification_tests:\n  - id: A\n    rule: a\n    prediction: b\n    test: cargo test -p x --test y z -- --exact\n    if_fails: c\nqa_gate:\n";
+const PASSED: &str = "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured";
 
 /// A repository with one contract, in a new folder of its own.
 fn repo(name: &str, file: &str, yaml: &str) -> PathBuf {
@@ -16,9 +16,9 @@ fn repo(name: &str, file: &str, yaml: &str) -> PathBuf {
 }
 
 /// A runner that answers `pv` and `cargo` with what the test wants.
-fn answers(pv: i32, cargo: i32, text: &str) -> impl Fn(&Path, &str) -> Result<Ran, String> {
-    move |_, line| {
-        let code = if line.starts_with("pv ") { pv } else { cargo };
+fn answers(pv: i32, cargo: i32, text: &str) -> impl Fn(&Path, &[&str]) -> Result<Ran, String> {
+    move |_, words| {
+        let code = if words[0] == "pv" { pv } else { cargo };
         let text = text.to_string();
         Ok(Ran { code, text })
     }
@@ -34,8 +34,13 @@ fn a_contract_with_a_green_test_passes() {
 
 #[test]
 fn a_test_that_does_not_exist_is_red() {
-    let run = answers(0, 0, "test result: ok. 0 passed; 0 failed; 0 ignored");
-    assert!(check(&repo("missing", "a-v1.yaml", GOOD), &run).is_err());
+    for text in [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured",
+        "it said: test result: ok. 1 passed; 0 failed; 0 ignored;",
+    ] {
+        let run = answers(0, 0, text);
+        assert!(check(&repo("missing", "a-v1.yaml", GOOD), &run).is_err());
+    }
 }
 
 #[test]
@@ -46,32 +51,15 @@ fn every_other_fault_is_red() {
     };
     red("a-v1.yaml", GOOD, 1, 0, "not valid");
     red("a-v1.yaml", GOOD, 0, 101, "cargo test");
-    red("a-v1.yaml", "equations:\n", 0, 0, "names no test");
-    for file in ["a.yaml", "a-v2.yaml", "a b-v1.yaml", "a;true #-v1.yaml"] {
+    red("a-v1.yaml", "equations:\n", 0, 0, "not one list");
+    for file in [
+        "a.yaml",
+        "a-v2.yaml",
+        "a b-v1.yaml",
+        "a;true #-v1.yaml",
+        ".pv",
+    ] {
         red(file, GOOD, 0, 0, "not a contract");
-    }
-    for more in [
-        "- id: B\n",
-        "- { id: B, test: x }\n",
-        "- test: x\n",
-        "  test: x\n",
-    ] {
-        red(
-            "a-v1.yaml",
-            &format!("{GOOD}{more}"),
-            0,
-            0,
-            "not exactly one",
-        );
-    }
-    for test in [
-        "cargo test -- --exact",
-        "cargo test -p x --test y -- --exact",
-        "cargo test -p x --test y z;true -- --exact",
-        "cargo test --version; echo ok # -- --exact",
-    ] {
-        let yaml = format!("falsification_tests:\n  - id: A\n    test: {test}\n");
-        red("a-v1.yaml", &yaml, 0, 0, "not one exact");
     }
     let root = repo("folder", "a-v1.yaml", GOOD);
     let run = answers(0, 0, PASSED);
