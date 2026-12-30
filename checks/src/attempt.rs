@@ -8,9 +8,13 @@ use crate::{hooks, settings, shell};
 use std::fs;
 use std::path::Path;
 
+fn reason(e: std::io::Error) -> String {
+    e.to_string()
+}
+
 /// Run `line` in `folder`. The programs that were built beside this one are found by their name.
 fn execute(folder: &Path, line: &str) -> Result<String, String> {
-    let here = std::env::current_exe().map_err(|e| e.to_string())?;
+    let here = std::env::current_exe().map_err(reason)?;
     let built = here.parent().unwrap_or(folder).display().to_string();
     let script = "PATH=\"$1:$PATH\"; eval \"$2\"";
     let ran = shell::run(folder, &["sh", "-c", script, "sh", &built, line])?;
@@ -23,7 +27,8 @@ fn execute(folder: &Path, line: &str) -> Result<String, String> {
 /// A guard that cannot be read, or a command in a form that the rules are not read for.
 pub fn check(root: &Path, file: &str, line: &str) -> Result<String, String> {
     let path = root.join(file);
-    let text = fs::read_to_string(&path).map_err(|e| format!("{file}: {e}"))?;
+    let text = fs::read_to_string(&path).map_err(reason);
+    let text = text.map_err(|e| format!("{file}: {e}"))?;
     let settings = settings::read(&text)?;
     let folder = path.parent().unwrap_or(root);
     let mut report = Vec::new();
