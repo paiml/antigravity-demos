@@ -132,7 +132,7 @@ timeout_s = 10
 [[step]]
 id = "wrong-dates-undone"
 kind = "run"
-type = '''git -C start checkout -q -- core'''
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
 exit = 0
 timeout_s = 10
 
@@ -160,7 +160,7 @@ timeout_s = 10
 [[step]]
 id = "wrong-monday-undone"
 kind = "run"
-type = '''git -C start checkout -q -- core'''
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
 exit = 0
 timeout_s = 10
 
@@ -188,9 +188,16 @@ timeout_s = 10
 [[step]]
 id = "wrong-week-undone"
 kind = "run"
-type = '''git -C start checkout -q -- core'''
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
 exit = 0
 timeout_s = 10
+
+[[step]]
+id = "old-total-stays"
+kind = "run"
+type = '''WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved''''
+exit = 0
+timeout_s = 300
 
 [[step]]
 id = "wrong-best"
@@ -216,21 +223,14 @@ timeout_s = 10
 [[step]]
 id = "wrong-best-undone"
 kind = "run"
-type = '''git -C start checkout -q -- core'''
+type = '''git -C start checkout -q -- core && rm start/core/src/*.rs.was'''
 exit = 0
 timeout_s = 10
 
 [[step]]
-id = "old-total-stays"
-kind = "run"
-type = '''WORKOUT_FILE=demos/refactor/04/sample.csv cargo run -q --locked --manifest-path start/Cargo.toml -p legacy -- week --of 2026-03-08 2> run.log | grep ' 9302.5 kg moved''''
-exit = 0
-timeout_s = 300
-
-[[step]]
 id = "same-answers-after-the-move"
 kind = "run"
-type = '''make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt; diff old.txt new.txt'''
+type = '''make -s -f demos/refactor/04/start.mk answers-04 IN=start TOOL=legacy 2> run.log > new.txt && diff old.txt new.txt'''
 exit = 0
 timeout_s = 300
 
