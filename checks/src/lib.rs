@@ -3,6 +3,7 @@
 pub mod contracts;
 pub mod falsifiers;
 pub mod shell;
+pub mod steps;
 
 use std::path::Path;
 
