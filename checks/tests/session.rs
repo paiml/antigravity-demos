@@ -371,15 +371,11 @@ fn a_call_that_is_missing_is_red() {
 }
 
 #[test]
-fn rules_that_are_not_read_are_named_when_a_person_was_asked() {
-    let record = planted("rm x", "rm x", "sh x");
-    assert_eq!(
-        check(&record, SETTINGS),
-        Ok("ok 8 calls, 3 asked, 1 with rules that are not read here".to_string())
-    );
-    let denied = planted("rm x", "rm x", "sh x; (workout  purge)");
-    let fault = check(&denied, SETTINGS).expect_err("a denied command");
-    assert!(fault.contains("not read here"), "{fault}");
+fn a_command_that_is_not_read_is_red_also_when_a_person_was_asked() {
+    for line in ["sh x", "sh x; (workout  purge)", "p=purge; workout $p"] {
+        let fault = check(&planted("rm x", "rm x", line), SETTINGS).expect_err(line);
+        assert!(fault.contains("not read here"), "{line}: {fault}");
+    }
 }
 
 #[test]
