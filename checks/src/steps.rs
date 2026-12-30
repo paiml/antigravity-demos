@@ -54,13 +54,10 @@ pub enum Kind {
     Run,
 }
 
-/// Whether a demo may set this name. Those that choose the programs, or that the check sets itself,
-/// it may not: with another `PATH` the time limit would be a program of the demo.
-fn free(name: &str) -> bool {
-    let ours = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR", "ENV"];
-    let kinds = ["BASH_", "LD_", "DYLD_", "GIT_"];
-    !ours.contains(&name) && !kinds.iter().any(|k| name.starts_with(k))
-}
+/// The names a demo may set. A list of what is forbidden would never be complete: `SHELLOPTS` alone
+/// can keep a shell from doing anything, and `RUSTC_WRAPPER` puts another program in place of the
+/// compiler. A new name comes in here, where a reader sees it.
+const FREE: [&str; 4] = ["CARGO_TARGET_DIR", "CARGO_TERM_COLOR", "CHECK", "LC_ALL"];
 
 /// What is wrong with the place: a folder outside the copy, a name that is not free, or a network
 /// without a reason.
@@ -69,7 +66,7 @@ fn place(place: &Environment) -> Option<&'static str> {
     if !Path::new(&place.workdir).components().all(inside) {
         return Some("workdir is not inside the repository");
     }
-    if !place.env.keys().all(|name| free(name)) {
+    if !place.env.keys().all(|name| FREE.contains(&name.as_str())) {
         return Some("env sets a name that is not free");
     }
     let reason = place.network_reason.as_deref().unwrap_or_default().trim();

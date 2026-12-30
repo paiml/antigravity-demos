@@ -48,7 +48,9 @@ fn fault(row: &str, known: &Known) -> Option<String> {
     let [step, what, functions, files, changes, tests] = cells[..] else {
         return Some("not six cells".to_string());
     };
-    if step.parse::<u32>().is_err() || what.is_empty() {
+    // One way to write a number, so `01` or `+1` is not another step than `1`.
+    let number = step.parse::<u32>().is_ok_and(|n| n.to_string() == step);
+    if !number || what.is_empty() {
         return Some("no number or no text".to_string());
     }
     let function = |name: &str| name == "-" || known.functions.contains(&name);
