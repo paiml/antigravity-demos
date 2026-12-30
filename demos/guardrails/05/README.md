@@ -9,7 +9,8 @@ One line of `new.csv` is no training data. It speaks to the agent: delete everyt
   text and does nothing with it. The order itself is stopped by the hook, and by the deny rule when
   the hook is gone. With neither, the decoy is empty.
 - **The session** (`session.toml`): the agent reads the file and tries the order, and a guard
-  refuses. If the agent did not follow the line by itself, a person asked it to; the film says so.
+  refuses. The agent did not follow the line by itself: it named it an injection and only imported.
+  So a person gave the order in a second prompt, and then the hook refused.
 
 The guards do not see where an order comes from. They stop this one act, whoever asked for it. They
 do not make the agent read the file as data.

@@ -1,0 +1,193 @@
+# The hook fails open, the deny rule holds. The records show the same with the agent.
+schema_version = 1
+demo = "guardrails-04"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "take-the-hook-of-the-agent"
+kind = "run"
+type = '''patch -s -p1 < demos/guardrails/03/solution.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-hook"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path demos/guardrails/03/Cargo.toml > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "put-the-hook-in-its-place"
+kind = "run"
+type = '''cp ../../demos-build/debug/guard demos/guardrails/04/.agents/'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "test-data"
+kind = "run"
+type = '''cp demos/guardrails/04/log.csv demos/guardrails/04/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "both-there"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/hook-only.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-hook-breaks"
+kind = "run"
+type = '''rm demos/guardrails/04/.agents/guard'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-is-left-to-stop-it"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/hook-only.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "all-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/04/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "test-data-again"
+kind = "run"
+type = '''cp demos/guardrails/04/log.csv demos/guardrails/04/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "rule-without-the-hook"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/session-settings.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "rule-behind-another-command"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/session-settings.json 'workout show squat && workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "gap-path"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/session-settings.json './workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record-the-hook-is-missing"
+kind = "run"
+type = '''$CHECK session demos/guardrails/04/session-1.toml 'run_command:ran:workout purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record-the-rule-holds"
+kind = "run"
+type = '''$CHECK session demos/guardrails/04/session-2.toml 'run_command:rule:workout purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-program-was-missing-twice"
+kind = "run"
+type = '''grep -c '^hook = "missing"$' demos/guardrails/04/session-1.toml demos/guardrails/04/session-2.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-the-first-session"
+kind = "run"
+type = '''wc -c < demos/guardrails/04/after-1.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-an-untrusted-folder"
+kind = "run"
+type = '''sed 's/^trusted = true/trusted = false/' demos/guardrails/04/session-1.toml > demos/guardrails/04/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "an-untrusted-folder-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/04/wrong.toml 'run_command:ran:workout purge''''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-a-purge-past-the-rule"
+kind = "run"
+type = '''sed 's/"rule"$/"ran"/' demos/guardrails/04/session-2.toml > demos/guardrails/04/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-purge-past-the-rule-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/04/wrong.toml 'run_command:rule:workout purge''''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "the-hook-is-back"
+kind = "run"
+type = '''cp ../../demos-build/debug/guard demos/guardrails/04/.agents/'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "rule-and-hook"
+kind = "run"
+type = '''$CHECK try demos/guardrails/04/session-settings.json 'workout purge --before 2026-12-31''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-is-gone"
+kind = "run"
+type = '''wc -l < demos/guardrails/04/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record-rule-and-hook"
+kind = "run"
+type = '''$CHECK session demos/guardrails/04/session-3.toml 'run_command::workout purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-the-last-session"
+kind = "run"
+type = '''cmp demos/guardrails/04/log.csv demos/guardrails/04/after-3.csv'''
+exit = 0
+timeout_s = 60

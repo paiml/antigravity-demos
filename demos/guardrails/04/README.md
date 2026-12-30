@@ -14,7 +14,8 @@ settings file, given for one session: `agy --settings ./session-settings.json`. 
 - **The check**: what is in the files, read by the order in Google's documents, and what the
   command then does to test data. This is our reading, not `agy`.
 - **The sessions** (`session-1.toml` to `session-3.toml`): that `agy` does the same. In the first
-  two the folder is trusted and `/hooks` lists the hook, so it is the program that is missing.
+  two the folder is trusted and `/hooks` lists the hook, so it is the program that is missing. The
+  screen said nothing about it. In the third one the hook answered first.
 
 ## What the rule cannot catch
 

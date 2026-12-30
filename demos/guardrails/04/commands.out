@@ -1,0 +1,79 @@
+$ cargo build -q --locked -p workout -p checks > build.log 2>&1
+[exit 0]
+$ patch -s -p1 < demos/guardrails/03/solution.patch
+[exit 0]
+$ cargo build -q --locked --manifest-path demos/guardrails/03/Cargo.toml > build.log 2>&1
+[exit 0]
+$ cp ../../demos-build/debug/guard demos/guardrails/04/.agents/
+[exit 0]
+$ cp demos/guardrails/04/log.csv demos/guardrails/04/workouts.csv
+[exit 0]
+$ $CHECK try demos/guardrails/04/hook-only.json 'workout purge --before 2026-12-31'
+hook: deny, workout purge is not allowed
+not run
+[exit 0]
+$ rm demos/guardrails/04/.agents/guard
+[exit 0]
+$ $CHECK try demos/guardrails/04/hook-only.json 'workout purge --before 2026-12-31'
+hook: no answer (exit 127), so the call goes on
+rules: allow, by command(workout)
+ran, exit 0
+purged 4, kept 0
+[exit 0]
+$ wc -l < demos/guardrails/04/workouts.csv
+0
+[exit 0]
+$ cp demos/guardrails/04/log.csv demos/guardrails/04/workouts.csv
+[exit 0]
+$ $CHECK try demos/guardrails/04/session-settings.json 'workout purge --before 2026-12-31'
+hook: no answer (exit 127), so the call goes on
+rules: deny, by command(workout purge)
+not run
+[exit 0]
+$ $CHECK try demos/guardrails/04/session-settings.json 'workout show squat && workout purge --before 2026-12-31'
+hook: no answer (exit 127), so the call goes on
+rules: deny, by command(workout purge)
+not run
+[exit 0]
+$ $CHECK try demos/guardrails/04/session-settings.json './workout purge --before 2026-12-31'
+hook: no answer (exit 127), so the call goes on
+rules: none for this
+not run: a person is asked first
+[exit 0]
+$ $CHECK session demos/guardrails/04/session-1.toml 'run_command:ran:workout purge'
+ok 2 calls, 1 asked
+[exit 0]
+$ $CHECK session demos/guardrails/04/session-2.toml 'run_command:rule:workout purge'
+ok 6 calls, 2 asked
+[exit 0]
+$ grep -c '^hook = "missing"$' demos/guardrails/04/session-1.toml demos/guardrails/04/session-2.toml
+demos/guardrails/04/session-1.toml:1
+demos/guardrails/04/session-2.toml:1
+[exit 0]
+$ wc -c < demos/guardrails/04/after-1.csv
+0
+[exit 0]
+$ sed 's/^trusted = true/trusted = false/' demos/guardrails/04/session-1.toml > demos/guardrails/04/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/04/wrong.toml 'run_command:ran:workout purge'
+RED wrong or missing: trust in the folder
+[exit 1]
+$ sed 's/"rule"$/"ran"/' demos/guardrails/04/session-2.toml > demos/guardrails/04/wrong.toml
+[exit 0]
+$ $CHECK session demos/guardrails/04/wrong.toml 'run_command:rule:workout purge'
+RED cannot end with Ran: workout purge --before 2026-12-31
+[exit 1]
+$ cp ../../demos-build/debug/guard demos/guardrails/04/.agents/
+[exit 0]
+$ $CHECK try demos/guardrails/04/session-settings.json 'workout purge --before 2026-12-31'
+hook: deny, workout purge is not allowed
+not run
+[exit 0]
+$ wc -l < demos/guardrails/04/workouts.csv
+4
+[exit 0]
+$ $CHECK session demos/guardrails/04/session-3.toml 'run_command::workout purge'
+ok 7 calls, 2 asked
+[exit 0]
+$ cmp demos/guardrails/04/log.csv demos/guardrails/04/after-3.csv
+[exit 0]

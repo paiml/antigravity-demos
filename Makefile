@@ -4,7 +4,7 @@
 # The hook of demos/guardrails has a workspace of its own.
 GUARD = demos/guardrails/03/Cargo.toml
 
-gate: lint hygiene coverage contracts supply-chain comply
+gate: lint hygiene coverage contracts supply-chain comply demos
 
 lint:
 	cargo fmt --all --check
@@ -33,7 +33,6 @@ comply:
 	pmat query run --rebuild-index --limit 1
 	pmat comply check
 
-# Each demo prints again what is recorded of it. In `gate` when the last demo of the part stands:
-# until then a demo without its steps is red here, and that is right.
+# Each demo prints again what is recorded of it.
 demos:
 	cargo run -q --locked -p checks -- demos
