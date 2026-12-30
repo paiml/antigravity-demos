@@ -18,7 +18,7 @@ hygiene:
 
 # Every line of every crate runs in a test.
 coverage:
-	cargo llvm-cov --workspace --locked --fail-under-lines 100
+	cargo llvm-cov --workspace --locked --show-missing-lines --fail-under-lines 100
 
 # Each contract is valid, and each test it names exists and passes.
 contracts:

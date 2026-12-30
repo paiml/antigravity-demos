@@ -120,6 +120,7 @@ fn a_command_that_is_not_read_here_is_red() {
         "if workout purge ; then ls ; fi",
         "strace workout purge",
         "other workout purge",
+        "echo workout purge",
         "zsh x",
         "mksh x",
         "chrt -o 0 x",

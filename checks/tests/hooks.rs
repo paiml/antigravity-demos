@@ -149,4 +149,7 @@ fn no_hook_is_not_the_same_as_one_that_cannot_be_seen() {
     fs::remove_file(root.join(".agents")).expect("removed");
     symlink("nowhere", root.join(".agents")).expect("a link");
     assert!(there(&root).is_err(), "a link that leads nowhere");
+    let file = root.join("a-file");
+    fs::write(&file, "").expect("a file");
+    assert!(there(&file).is_err(), "a file is not a workspace");
 }
