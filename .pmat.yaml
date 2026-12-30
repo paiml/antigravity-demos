@@ -1,0 +1,20 @@
+# pmat comply settings. Each check that is off, and each file left out, has a reason.
+# `checks/tests/settings.rs` goes red when one is added.
+comply:
+  thresholds:
+    # Every contract here is proven by tests that `make contracts` runs. None claims a Lean proof.
+    min_verification_level: L3
+    # The old tool is hard to read on purpose: to make it readable is what the demos do.
+    tdg_exclude_paths: ["legacy/src/main.rs"]
+  checks:
+    # CB-1700 reads the branch protection of GitHub. The token of a workflow may not do that.
+    cb-1700:
+      enabled: false
+    # CB-1701 also wants to read the branch protection. The part that can be checked here, the
+    # cargo-deny policy with fresh advisories, runs as `make supply-chain` in the same gate.
+    cb-1701:
+      enabled: false
+    # CB-1703 wants each file that names `pmat comply` to state how many checks pmat has.
+    # That number belongs to pmat and changes with each release of it.
+    cb-1703:
+      enabled: false

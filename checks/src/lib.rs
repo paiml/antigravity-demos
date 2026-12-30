@@ -16,12 +16,13 @@ const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <sourc
 /// # Errors
 /// The reason why the check is red.
 pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
-    match args {
-        ["contracts"] => contracts::check(root, &shell::run),
-        ["demos"] => demos::check(root),
-        ["map", map, source] => map::check(root, map, source),
-        ["hygiene"] => hygiene::check(root),
-        ["help"] => Ok(USAGE.to_string()),
-        _ => Err(USAGE.to_string()),
-    }
+    let check = match args {
+        ["contracts"] => return contracts::check(root, &shell::run),
+        ["map", map, source] => return map::check(root, map, source),
+        ["demos"] => demos::check,
+        ["hygiene"] => hygiene::check,
+        ["help"] => return Ok(USAGE.to_string()),
+        _ => return Err(USAGE.to_string()),
+    };
+    check(root)
 }

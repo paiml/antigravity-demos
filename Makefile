@@ -1,7 +1,7 @@
 # `make gate` is the definition of done.
-.PHONY: gate lint hygiene coverage contracts supply-chain
+.PHONY: gate lint hygiene coverage contracts supply-chain comply
 
-gate: lint hygiene coverage contracts supply-chain
+gate: lint hygiene coverage contracts supply-chain comply
 
 lint:
 	cargo fmt --all --check
@@ -22,3 +22,8 @@ contracts:
 supply-chain:
 	cargo deny --locked check
 
+
+# The index is built new each time: a check on an old one says nothing about this tree.
+comply:
+	pmat query run --rebuild-index --limit 1 > target/index.log
+	pmat comply check
