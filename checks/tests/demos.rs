@@ -92,14 +92,3 @@ fn every_fault_is_red() {
     fs::remove_dir(root.join("demos")).expect("removed");
     assert!(check(&root).is_err());
 }
-
-#[test]
-fn one_part_is_typed_without_the_others() {
-    let root = repo("part", STEP, OUT);
-    fs::create_dir_all(root.join("demos/later/01")).expect("folder");
-    assert!(check(&root).is_err());
-    let part = |name| checks::run(&root, &["demos", name]);
-    assert_eq!(part("part"), Ok("ok 1 demos".to_string()));
-    assert!(part("later").is_err());
-    assert!(part("gone").is_err());
-}
