@@ -115,9 +115,35 @@ fn a_command_that_is_not_read_here_is_red() {
         "xargs workout purge",
         "if workout purge ; then ls ; fi",
         "strace workout purge",
+        "other workout purge",
+        "zsh x",
+        "PATH=/tmp/x ls",
+        "X=/a",
+        "/bin/sh/ ls",
+        "workout -v purge",
+        "workout -- purge",
         "workout show | tee x ; command workout purge",
         "WORKOUT_FILE=a.csv",
     ] {
         assert!(said(&good, line).is_err(), "{line}");
     }
+}
+
+#[test]
+fn another_spelling_of_a_denied_command_is_never_allowed() {
+    for (allow, line) in [
+        (r#""command(./workout)""#, "./workout purge"),
+        (r#""command(/opt/workout)""#, "/opt/workout -v purge"),
+        (
+            r#""command(ls)", "command(./workout)""#,
+            "ls && ./workout purge",
+        ),
+    ] {
+        assert!(said(&settings(allow, "", PURGE), line).is_err(), "{line}");
+        assert!(said(&settings(allow, PURGE, ""), line).is_err(), "{line}");
+    }
+    let good = read(&settings(WORKOUT, "", PURGE)).expect("settings");
+    assert!(good.is_near_a_guard("ls ; ./workout purge"));
+    assert!(!good.is_near_a_guard("purge workout"));
+    assert!(!good.is_near_a_guard("workout show squat"));
 }
