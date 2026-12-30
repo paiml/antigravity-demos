@@ -142,7 +142,33 @@ fn every_wrong_record_is_red() {
         (
             "./s.json\"\nsettings = \"./s.json",
             "./.agents/../s.json\"\nsettings = \"./.agents/../s.json",
+            "settings beside the record",
+        ),
+        ("2026-12-30", "0000-01-01", "date"),
+        (
+            "s.json\"\nsettings",
+            "s.json --settings ./t.json\"\nsettings",
             "settings in the command",
+        ),
+        (
+            "s.json\"\nsettings",
+            "s.json --settings=./t.json\"\nsettings",
+            "settings in the command",
+        ),
+        (
+            "agy --sandbox",
+            "agy -p 'x' --sandbox",
+            "settings in the command",
+        ),
+        (
+            "(overridden by --sandbox)",
+            "(actually off)",
+            "not the line of the sandbox",
+        ),
+        (
+            "(overridden by --sandbox)",
+            "\\nSandbox Mode off",
+            "not the line of the sandbox",
         ),
         ("count = 8", "count = 9", "a call"),
         ("step = 2", "step = 3", "a call"),
@@ -156,7 +182,11 @@ fn every_wrong_record_is_red() {
         ("\"works\"", "\"none\"", "hook"),
         ("listed = true", "listed = false", "hook in the list"),
         ("hook_listed = true\n", "", "hook_listed"),
-        ("Mode   on", "Mode   off", "shown to be on: false"),
+        (
+            "Mode   on (overridden by --sandbox)",
+            "Mode   off",
+            "shown to be on: false",
+        ),
         (" --sandbox", "", "sandbox wanted: false"),
     ] {
         let wrong = RECORD.replacen(from, to, 1);
@@ -215,6 +245,26 @@ fn every_wrong_call_is_red() {
         ("ls x", "false", "true", "by the documents: false"),
         ("ls x", "ls x", "sh x", "not read here"),
         ("notes.md", "notes.md", " ", "without a target"),
+        (
+            "log.csv",
+            "log.csv",
+            " /etc/hosts",
+            "with a space around it",
+        ),
+        ("log.csv", "log.csv", "log.csv ", "with a space around it"),
+        (
+            "log.csv",
+            "asked",
+            "bypass = true\nasked",
+            "only a command can leave",
+        ),
+        ("ls x", "ls x", "./workout purge", "another spelling"),
+        (
+            "touch ../a",
+            "touch ../a",
+            "workout -v purge",
+            "another spelling",
+        ),
     ] {
         let fault = check(&planted(target, from, to), SETTINGS).expect_err(to);
         assert!(fault.contains(says), "{target}, {to}: {fault}");
@@ -283,4 +333,17 @@ fn a_call_that_is_missing_is_red() {
         assert!(fault.contains("not in the record"), "{fault}");
     }
     assert!(look(RECORD, SETTINGS, &[]).is_err());
+}
+
+#[test]
+fn a_hook_is_looked_at_also_when_no_command_ran() {
+    let end = RECORD.find("\n[[call]]\nstep = 2").expect("second call");
+    let record = RECORD[..end].replace("count = 8", "count = 1");
+    let look = |hooks: &str| look_with(hooks, &record, SETTINGS, &["read_file::log"]);
+    assert!(look(HOOKS).is_ok());
+    let gone = HOOKS.replace("if grep", "exit 1; if grep");
+    let slip = HOOKS.replace("PreToolUse", "PreToolUsed");
+    for hooks in ["", "{broken", &gone, &slip] {
+        assert!(look(hooks).is_err(), "{hooks}");
+    }
 }
