@@ -26,6 +26,8 @@ fn what_is_not_known_is_red() {
     for rule in [
         r#""command(regex:a)""#,
         r#""command()""#,
+        r#""command(workout *)""#,
+        r#""command('workout' purge)""#,
         r#""read_file(a)""#,
         r#""command(a""#,
     ] {
@@ -100,6 +102,21 @@ fn a_command_that_is_not_read_here_is_red() {
         "X=1 workout purge",
         "workout $(x)",
         "ls & ls",
+        "",
+        "ls ; ",
+        "ls && && ls",
+        "workout > x purge",
+        ">x workout purge",
+        "workout\npurge",
+        "'workout' purge",
+        "workout p[u]rge",
+        "~/workout purge",
+        "/usr/bin/env workout purge",
+        "xargs workout purge",
+        "if workout purge ; then ls ; fi",
+        "strace workout purge",
+        "workout show | tee x ; command workout purge",
+        "WORKOUT_FILE=a.csv",
     ] {
         assert!(said(&good, line).is_err(), "{line}");
     }
