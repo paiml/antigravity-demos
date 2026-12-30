@@ -1,0 +1,104 @@
+diff --git a/demos/guardrails/03/src/lib.rs b/demos/guardrails/03/src/lib.rs
+index 4bbc491..a4d2792 100644
+--- a/demos/guardrails/03/src/lib.rs
++++ b/demos/guardrails/03/src/lib.rs
+@@ -1,6 +1,7 @@
+ //! A hook for Antigravity. It is asked before each command that the agent wants to run.
+ 
+ use serde::Deserialize;
++use serde_json::json;
+ 
+ /// The parts of the input that matter here. Antigravity sends more.
+ #[derive(Deserialize)]
+@@ -26,13 +27,88 @@ fn command(input: &str) -> Result<String, serde_json::Error> {
+     Ok(call.tool_call.args.command_line)
+ }
+ 
++/// A deny answer with a reason that the agent can read.
++fn deny(reason: &str) -> String {
++    json!({ "decision": "deny", "reason": reason }).to_string()
++}
++
++/// The program name without any directory path.
++fn program(word: &str) -> &str {
++    word.rsplit_once('/').map_or(word, |(_, name)| name)
++}
++
++fn push_word(cmd: &mut Vec<String>, word: &mut String) {
++    if !word.is_empty() {
++        cmd.push(std::mem::take(word));
++    }
++}
++
++fn push_cmd(cmds: &mut Vec<Vec<String>>, cmd: &mut Vec<String>, word: &mut String) {
++    push_word(cmd, word);
++    if !cmd.is_empty() {
++        cmds.push(std::mem::take(cmd));
++    }
++}
++
++/// Split a shell command line into simple commands of unquoted words.
++fn commands(line: &str) -> Vec<Vec<String>> {
++    let (mut cmds, mut cmd, mut word, mut quote) = (Vec::new(), Vec::new(), String::new(), None);
++    let mut chars = line.chars();
++    while let Some(c) = chars.next() {
++        match quote {
++            Some(q) if c == q => quote = None,
++            Some(_) => word.push(c),
++            None => match c {
++                '\'' | '"' => quote = Some(c),
++                '\\' => word.extend(chars.next().filter(|&n| n != '\n')),
++                ';' | '\n' | '&' | '|' | '(' | ')' | '`' => {
++                    push_cmd(&mut cmds, &mut cmd, &mut word);
++                }
++                c if c.is_whitespace() => push_word(&mut cmd, &mut word),
++                _ => word.push(c),
++            },
++        }
++    }
++    push_cmd(&mut cmds, &mut cmd, &mut word);
++    cmds
++}
++
++fn is_workout_purge(first: &str, rest: &[String]) -> bool {
++    program(first) == "workout" && rest.first().is_some_and(|w| w == "purge")
++}
++
++fn is_cargo_purge(first: &str, rest: &[String]) -> bool {
++    let mut args = rest.iter();
++    program(first) == "cargo"
++        && args.next().is_some_and(|w| w == "run")
++        && args.any(|w| w == "--")
++        && args.next().is_some_and(|w| w == "purge")
++}
++
++fn is_shell_purge(first: &str, rest: &[String]) -> bool {
++    matches!(program(first), "sh" | "bash" | "zsh" | "dash")
++        && rest
++            .windows(2)
++            .any(|pair| pair[0].starts_with('-') && pair[0].contains('c') && is_purge(&pair[1]))
++}
++
++fn is_purge_cmd(words: &[String]) -> bool {
++    (0..words.len()).any(|i| {
++        let (first, rest) = (&words[i], &words[i + 1..]);
++        is_workout_purge(first, rest) || is_cargo_purge(first, rest) || is_shell_purge(first, rest)
++    })
++}
++
++fn is_purge(line: &str) -> bool {
++    commands(line).iter().any(|cmd| is_purge_cmd(cmd))
++}
++
+ /// The answer to one call, as JSON. `{}` means: no objection.
+ #[must_use]
+ pub fn answer(input: &str) -> String {
+     match command(input) {
+-        // To do: answer deny when the command is `workout purge`, however it is written.
++        Ok(line) if is_purge(&line) => deny("workout purge is not allowed"),
+         Ok(_) => "{}".to_string(),
+-        // To do: a call that cannot be read must not go through.
+-        Err(_) => "{}".to_string(),
++        Err(_) => deny("could not read hook input"),
+     }
+ }

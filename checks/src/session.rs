@@ -116,12 +116,25 @@ fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
     }
 }
 
+/// Whether the rules for this command are not read here, and that is no harm: a person was asked,
+/// which is what happens when no rule fits, and nothing in it is denied.
+fn unread(call: &Call, settings: &Settings) -> bool {
+    let by_a_person = call.asked && matches!(call.end, End::Ran | End::Person);
+    call.tool == Tool::RunCommand
+        && by_a_person
+        && !settings.names_a_denied(&call.target)
+        && settings.said(&call.target).is_err()
+}
+
 /// What the rules say to one call. They are not reached when the hook denies.
 fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
-    if call.tool == Tool::RunCommand && call.end != End::Hook {
-        return settings.said(&call.target);
+    if call.tool != Tool::RunCommand || call.end == End::Hook {
+        return Ok(Said::Nothing);
     }
-    Ok(Said::Nothing)
+    if unread(call, settings) {
+        return Ok(Said::Ask("not read here".to_string()));
+    }
+    settings.said(&call.target)
 }
 
 /// Whether a hook can have stopped this call.
@@ -231,5 +244,10 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     }
     let count = record.calls.len();
     let asked = record.calls.iter().filter(|c| c.asked).count();
-    Ok(format!("ok {count} calls, {asked} asked"))
+    let unread = record.calls.iter().filter(|c| unread(c, &settings)).count();
+    let note = match unread {
+        0 => String::new(),
+        n => format!(", {n} with rules that are not read here"),
+    };
+    Ok(format!("ok {count} calls, {asked} asked{note}"))
 }

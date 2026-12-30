@@ -105,6 +105,14 @@ fn commands(line: &str) -> Option<Vec<Vec<&str>>> {
 }
 
 impl Settings {
+    /// Whether the words of a deny rule stand in this line, in whatever form it is.
+    #[must_use]
+    pub fn names_a_denied(&self, line: &str) -> bool {
+        let squeezed = line.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut rules = self.permissions.deny.iter().filter_map(|r| words(r));
+        rules.any(|w| squeezed.contains(&w.join(" ")))
+    }
+
     /// Deny goes before ask, and ask before allow. One command of a chain is enough to deny or to
     /// ask; to allow, each needs a rule.
     ///

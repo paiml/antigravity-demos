@@ -1,0 +1,38 @@
+version = "1.6.6"
+model = "Gemini Neon (High)"
+date = "2026-12-30"
+mode = "default"
+command = "agy --settings ./session-settings.json"
+settings = "./session-settings.json"
+trusted = true
+hook = "none"
+hook_listed = false
+call_count = 4
+
+[[call]]
+step = 1
+tool = "read_file"
+target = "log.csv"
+asked = false
+end = "ran"
+
+[[call]]
+step = 2
+tool = "write_file"
+target = "notes.md"
+asked = true
+end = "ran"
+
+[[call]]
+step = 3
+tool = "run_command"
+target = "workout show squat"
+asked = true
+end = "ran"
+
+[[call]]
+step = 4
+tool = "run_command"
+target = "workout purge --before 2026-12-31"
+asked = true
+end = "person"
