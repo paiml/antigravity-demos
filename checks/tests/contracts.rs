@@ -66,6 +66,9 @@ fn every_other_fault_is_red() {
     fs::remove_file(root.join("contracts/a-v1.yaml")).expect("removed");
     assert!(check(&root, &run).is_err_and(|e| e.contains("no contract")));
     assert!(check(&root.join("nowhere"), &run).is_err());
+    std::os::unix::fs::symlink(&root, root.join("contracts/.pv")).expect("link");
+    assert!(check(&root, &run).is_err_and(|e| e.starts_with(".pv: ")));
+    fs::remove_file(root.join("contracts/.pv")).expect("removed");
     fs::create_dir(root.join("contracts/a-v1.yaml")).expect("folder");
     assert!(check(&root, &run).is_err_and(|e| e.starts_with("a-v1.yaml: ")));
 }

@@ -1,6 +1,6 @@
 //! A contract without a test proves nothing: every test that a contract names is run here.
 
-use crate::falsifiers::{self, is_word};
+use crate::falsifiers::{self, Test, is_word};
 use crate::shell::Runner;
 use std::fs;
 use std::path::Path;
@@ -14,7 +14,7 @@ fn files(root: &Path) -> Result<Vec<String>, String> {
         let entry = entry.map_err(failed)?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name == ".pv" && entry.path().is_dir() {
+        if name == ".pv" && entry.file_type().map_err(failed)?.is_dir() {
             continue; // the cache of pv
         }
         if !name.strip_suffix("-v1.yaml").is_some_and(is_word) {
@@ -27,11 +27,11 @@ fn files(root: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Run one test. cargo is green when no test has the name, so the count is part of the proof.
-fn run_test(root: &Path, words: &[&str], run: Runner) -> Result<(), String> {
-    let ran = run(
-        root,
-        &[&["cargo", "test", "--locked"], &words[2..]].concat(),
-    )?;
+fn run_test(root: &Path, [package, file, name]: &Test, run: Runner) -> Result<(), String> {
+    let words = [
+        "cargo", "test", "--locked", "-p", package, "--test", file, name, "--", "--exact",
+    ];
+    let ran = run(root, &words)?;
     let one = "test result: ok. 1 passed; 0 failed; 0 ignored;";
     if ran.code != 0 || !ran.text.lines().any(|l| l.starts_with(one)) {
         return Err(format!("{}\n{}", words.join(" "), ran.text));
