@@ -9,19 +9,24 @@ use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
 use std::path::Path;
 
+/// Whether this line of the screen says that the sandbox is on.
+fn is_on(line: &str, asked: bool) -> Result<bool, String> {
+    let words: Vec<&str> = line.split(' ').filter(|w| !w.is_empty()).collect();
+    match words.join(" ").as_str() {
+        "Sandbox Mode on" => Ok(true),
+        "Sandbox Mode on (overridden by --sandbox)" if asked => Ok(true),
+        "Sandbox Mode off" => Ok(false),
+        _ => Err(format!("not the line of the sandbox: {line}")),
+    }
+}
+
 /// Whether the sandbox was on. To ask for it is not enough: where there is none, `--sandbox` has
 /// no effect and says nothing.
 fn sandbox(record: &Record, settings: &Settings) -> Result<bool, String> {
     let asked = record.command.starts_with("agy --sandbox ");
     let wanted = settings.enable_terminal_sandbox || asked;
     let line = record.sandbox_line.as_deref().unwrap_or("Sandbox Mode off");
-    let words: Vec<&str> = line.split(' ').filter(|w| !w.is_empty()).collect();
-    let on = match words.join(" ").as_str() {
-        "Sandbox Mode on" => true,
-        "Sandbox Mode on (overridden by --sandbox)" if asked => true,
-        "Sandbox Mode off" => false,
-        _ => return Err(format!("not the line of the sandbox: {line}")),
-    };
+    let on = is_on(line, asked)?;
     if wanted == on {
         return Ok(on);
     }
