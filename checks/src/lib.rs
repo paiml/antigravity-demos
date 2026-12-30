@@ -8,6 +8,8 @@ pub mod hooks;
 pub mod hygiene;
 pub mod map;
 pub mod plan;
+pub mod record;
+pub mod session;
 pub mod settings;
 pub mod shell;
 pub mod steps;
@@ -15,7 +17,8 @@ pub mod steps;
 use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
-    | hook <folder> <command> | try <settings> <command>";
+    | hook <folder> <command> | try <settings> <command> \
+    | session <record>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -35,6 +38,7 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
             hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
         }
         ["try", settings, line] => attempt::check(root, settings, line),
+        ["session", record] => session::check(root, record),
         _ => Err(USAGE.to_string()),
     }
 }
