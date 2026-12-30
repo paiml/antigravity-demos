@@ -257,3 +257,17 @@ fn import_reads_standard_input() {
     assert_eq!(log, "2026-03-02;squat;5;5;80\n");
     assert_eq!(line("\\377"), "cannot read -\n");
 }
+
+#[test]
+fn without_a_name_the_data_file_is_in_this_folder() {
+    let dir = folder("default", "");
+    let done = Command::new(env!("CARGO_BIN_EXE_workout"))
+        .args(["log", "squat", "--sets", "5x5", "--kg", "80"])
+        .args(["--on", "2026-03-02"])
+        .env_remove("WORKOUT_FILE")
+        .current_dir(&dir)
+        .status();
+    assert!(done.expect("runs").success());
+    let log = fs::read_to_string(dir.join("workouts.csv")).expect("log");
+    assert_eq!(log, "2026-03-02;squat;5;5;80\n");
+}
