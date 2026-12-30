@@ -1,4 +1,4 @@
-//! One command line, run the way a person types it.
+//! One command, given as words, so that no shell reads a word as more than a word.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,23 +10,24 @@ pub struct Ran {
     pub text: String,
 }
 
-/// Anything that can run a command line in a folder. Tests bring their own.
-pub type Runner<'a> = &'a dyn Fn(&Path, &str) -> Result<Ran, String>;
+/// Anything that can run a command in a folder. Tests bring their own.
+pub type Runner<'a> = &'a dyn Fn(&Path, &[&str]) -> Result<Ran, String>;
 
-/// Run `line` with `sh` in `dir`.
+/// Run `words` in `dir`. The shell only joins the two streams.
 ///
 /// # Errors
-/// When the shell does not start, or when a signal ends it.
-pub fn run(dir: &Path, line: &str) -> Result<Ran, String> {
+/// When the shell does not start, or when a signal ends the command.
+pub fn run(dir: &Path, words: &[&str]) -> Result<Ran, String> {
     let output = Command::new("sh")
-        .args(["-c", &format!("exec 2>&1\n{line}")])
+        .args(["-c", "exec \"$@\" 2>&1", "sh"])
+        .args(words)
         .current_dir(dir)
         .output()
         .map_err(|e| format!("sh in {}: {e}", dir.display()))?;
     let code = output
         .status
         .code()
-        .ok_or_else(|| format!("a signal ended: {line}"))?;
+        .ok_or_else(|| format!("a signal ended: {words:?}"))?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
     Ok(Ran { code, text })
 }
