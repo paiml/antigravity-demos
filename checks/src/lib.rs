@@ -2,6 +2,7 @@
 
 pub mod contracts;
 pub mod demos;
+pub mod falsifiers;
 pub mod hygiene;
 pub mod map;
 pub mod shell;

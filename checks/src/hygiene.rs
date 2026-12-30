@@ -56,7 +56,7 @@ fn fault(line: &str) -> Option<String> {
 /// # Errors
 /// A private text, with its file and line, or no file at all.
 pub fn check(root: &Path) -> Result<String, String> {
-    let list = shell::run(root, "git -c core.quotePath=off ls-files")?;
+    let list = shell::run(root, &["git", "-c", "core.quotePath=off", "ls-files"])?;
     if list.code != 0 || list.text.is_empty() {
         return Err(format!("no file to look at\n{}", list.text));
     }
