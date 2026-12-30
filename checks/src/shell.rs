@@ -1,7 +1,8 @@
-//! One command, given as words, so that no shell reads a word as more than a word.
+//! One command, given as words. No shell stands between, so a word is never more than a word.
 
+use std::io::{Read, pipe};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// What a command printed, both streams in the order they came, and its exit code.
 #[derive(Debug, PartialEq, Eq)]
@@ -13,26 +14,35 @@ pub struct Ran {
 /// Anything that can run a command in a folder. Tests bring their own.
 pub type Runner<'a> = &'a dyn Fn(&Path, &[&str]) -> Result<Ran, String>;
 
-/// Run `words` in `dir`. The shell only joins the two streams.
+/// Run `words` in `dir`: the program, then its arguments.
 ///
 /// # Errors
-/// When the shell does not start, or when a signal ends the command.
+/// No words, a program that does not start, or a signal that ends it.
 pub fn run(dir: &Path, words: &[&str]) -> Result<Ran, String> {
-    let mut shell = Command::new("sh");
-    shell.args(["-c", "exec \"$@\" 2>&1", "sh"]).args(words);
-    collect(shell.current_dir(dir))
+    let (program, rest) = words.split_first().ok_or("no command")?;
+    let mut command = Command::new(program);
+    command.args(rest).current_dir(dir);
+    collect(command)
 }
 
-/// Run a command to its end and keep what it wrote to standard output.
+/// Run a command to its end. Both streams go into one pipe, so they keep their order.
 ///
 /// # Errors
 /// When it does not start, or when a signal ends it.
-pub fn collect(command: &mut Command) -> Result<Ran, String> {
-    let output = command.output().map_err(|e| format!("{command:?}: {e}"))?;
-    let code = output
-        .status
+pub fn collect(mut command: Command) -> Result<Ran, String> {
+    let name = format!("{command:?}");
+    let mut both = || {
+        let (mut reader, writer) = pipe()?;
+        let child = command.stdout(writer.try_clone()?).stderr(writer).spawn();
+        command.stdout(Stdio::null()).stderr(Stdio::null()); // it held our ends of the pipe
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes)?;
+        Ok((child?.wait()?, bytes))
+    };
+    let (status, bytes) = both().map_err(|e: std::io::Error| format!("{name}: {e}"))?;
+    let code = status
         .code()
-        .ok_or_else(|| format!("a signal ended: {command:?}"))?;
-    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        .ok_or_else(|| format!("a signal ended: {name}"))?;
+    let text = String::from_utf8_lossy(&bytes).into_owned();
     Ok(Ran { code, text })
 }
