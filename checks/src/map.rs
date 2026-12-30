@@ -18,14 +18,33 @@ fn begins(line: &str) -> Option<&str> {
     line.strip_prefix("fn ")?.split('(').next()
 }
 
+/// Whether a text begins in this line and does not end in it.
+fn runs_on(line: &str) -> bool {
+    let line = line.replace("\\\\", "").replace("\\\"", "");
+    let line = line.replace("'\"'", ""); // the sign itself
+    line.matches('"').count() % 2 == 1
+}
+
+/// Whether a raw text begins in this line, or may: `r"`, `r#`, also with a `b` or `c` before it.
+fn raw(line: &str) -> bool {
+    let marks = line.match_indices("r\"").chain(line.match_indices("r#"));
+    let mut before = marks.map(|(at, _)| line[..at].rsplit(|c| !is_name(c)).next());
+    before.any(|word| matches!(word, None | Some("" | "b" | "c")))
+}
+
 /// What is wrong with a line. `inside` a function, or `open`: inside another item.
+///
+/// Lines are read one by one. So a text over more than one line, a raw text or a comment between
+/// `/*` and `*/` is an error: a `}` in it would look like the end of a function.
 fn fault(line: &str, inside: bool, open: bool) -> Option<&'static str> {
-    let words = format!(" {}", line.trim_start()).replace('\t', " ");
-    let whole = begins(line).is_some_and(|n| n.chars().all(is_name)) && !line.ends_with('}');
-    if words.contains(" fn ") && (inside || !whole) {
+    if line.contains("/*") || runs_on(line) || raw(line) {
+        return Some("a text or a comment that is not read here");
+    }
+    let words = format!(" {} ", line.trim_start()).replace('\t', " ");
+    let name = begins(line).is_some_and(|n| !n.is_empty() && n.chars().all(is_name));
+    if words.contains(" fn ") && (inside || !name || line.ends_with('}')) {
         return Some("a function that is not read here");
     }
-    // A `}` in a text can look like the end of a function; then the real end stands alone.
     (line == "}" && !inside && !open).then_some("an end without a beginning")
 }
 
@@ -129,7 +148,8 @@ fn below<'a, 'b>(block: &'b [&'a str]) -> Option<&'b [&'a str]> {
 
 /// The rows of each table in the text that has the head `head`.
 fn tables<'a>(lines: &[&'a str], head: &str) -> Result<Vec<Vec<&'a str>>, String> {
-    let bare = |l: &&&str| l.contains("-|") && !l.starts_with('|');
+    let line = |l: &str| l.contains('|') && cells(l).iter().all(|c| dashes(c));
+    let bare = |l: &&&str| !l.starts_with('|') && line(l);
     if let Some(line) = lines.iter().find(bare) {
         return Err(format!("a table without a bar at the left: {line}"));
     }
