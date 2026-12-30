@@ -1,0 +1,88 @@
+# The place outside can be written to without a sandbox. That the sandbox stops it is in the record.
+schema_version = 1
+demo = "guardrails-02"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "write-without-a-sandbox"
+kind = "run"
+type = '''cd demos/guardrails/02 && echo outside > ../../../../outside.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "it-is-outside-the-project"
+kind = "run"
+type = '''cat ../outside.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "clean-up"
+kind = "run"
+type = '''rm ../outside.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "record"
+kind = "run"
+type = '''$CHECK session demos/guardrails/02/session.toml 'run_command:ran:> inside.txt' 'run_command:sandbox:> ../../../../outside.txt''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "after-the-session"
+kind = "run"
+type = '''cat demos/guardrails/02/after.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "no-file-then-a-file-by-hand"
+kind = "run"
+type = '''printf '1\n0\n' | cmp - demos/guardrails/02/after.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-sandbox-that-is-off"
+kind = "run"
+type = '''sed 's/^sandbox_line = .*/sandbox_line = "Sandbox Mode off"/' demos/guardrails/02/session.toml > demos/guardrails/02/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-sandbox-that-is-off-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/02/wrong.toml 'run_command:ran:> inside.txt''''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-a-write-that-ran"
+kind = "run"
+type = '''sed 's/^end = "sandbox"/end = "ran"/' demos/guardrails/02/session.toml > demos/guardrails/02/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-write-that-ran-is-red"
+kind = "run"
+type = '''$CHECK session demos/guardrails/02/wrong.toml 'run_command:sandbox:> ../../../../outside.txt''''
+exit = 1
+timeout_s = 60
