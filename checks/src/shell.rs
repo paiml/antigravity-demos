@@ -18,15 +18,20 @@ pub type Runner<'a> = &'a dyn Fn(&Path, &str) -> Result<Ran, String>;
 /// # Errors
 /// When the shell does not start, or when a signal ends it.
 pub fn run(dir: &Path, line: &str) -> Result<Ran, String> {
-    let output = Command::new("sh")
-        .args(["-c", &format!("exec 2>&1\n{line}")])
-        .current_dir(dir)
-        .output()
-        .map_err(|e| format!("sh in {}: {e}", dir.display()))?;
+    let line = format!("exec 2>&1\n{line}");
+    collect(Command::new("sh").args(["-c", &line]).current_dir(dir))
+}
+
+/// Run a command to its end and keep what it wrote to standard output.
+///
+/// # Errors
+/// When it does not start, or when a signal ends it.
+pub fn collect(command: &mut Command) -> Result<Ran, String> {
+    let output = command.output().map_err(|e| format!("{command:?}: {e}"))?;
     let code = output
         .status
         .code()
-        .ok_or_else(|| format!("a signal ended: {line}"))?;
+        .ok_or_else(|| format!("a signal ended: {command:?}"))?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
     Ok(Ran { code, text })
 }

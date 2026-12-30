@@ -1,0 +1,64 @@
+use checks::demos::check;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const STEP: &str = "cat note; printf $WORD; exit 3";
+const OUT: &str = "$ cat note; printf $WORD; exit 3\nhello\nhi\n[exit 3]\n";
+
+/// A repository of its own with one demo in it, all of it staged.
+fn repo(name: &str, step: &str, out: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("demos-{name}"));
+    let _ = fs::remove_dir_all(&root);
+    let demo = root.join("demos/part/01");
+    fs::create_dir_all(&demo).expect("folder");
+    let steps = format!(
+        "schema_version = 1\ndemo = \"part-01\"\ntier = \"local\"\n[environment]\nnetwork = \"none\"\n\
+         workdir = \".\"\ncols = 100\nrows = 30\nenv = {{ WORD = \"hi\" }}\n[[step]]\nid = \"a\"\n\
+         kind = \"run\"\ntype = \"{step}\"\nexit = 3\ntimeout_s = 1\n"
+    );
+    fs::write(demo.join("steps.toml"), steps).expect("steps");
+    fs::write(demo.join("commands.out"), out).expect("out");
+    fs::write(root.join("note"), "hello\n").expect("note");
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "-A"]);
+    root
+}
+
+fn git(root: &Path, args: &[&str]) {
+    let done = Command::new("git").args(args).current_dir(root).status();
+    assert!(done.expect("git").success());
+}
+
+#[test]
+fn a_demo_that_prints_its_commands_out_passes() {
+    let root = repo("green", STEP, OUT);
+    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
+    fs::write(root.join("target/demos/part-01/note"), "left over").expect("note");
+    assert_eq!(check(&root), Ok("ok 1 demos".to_string()));
+}
+
+#[test]
+fn every_fault_is_red() {
+    let red = |root: &Path, says: &str| {
+        let fault = check(root).expect_err(says);
+        assert!(fault.contains(says), "{says}: {fault}");
+    };
+    red(&repo("other", STEP, "$ x\n"), "commands.out is not");
+    red(&repo("exit", "true", OUT), "step a: exit 0");
+    red(&repo("slow", "sleep 9", OUT), "step a: exit 124");
+    let root = repo("unstaged", STEP, OUT);
+    git(&root, &["rm", "-q", "--cached", "note"]);
+    red(&root, "commands.out is not");
+    fs::remove_dir_all(root.join(".git")).expect("no git");
+    fs::write(root.join(".git"), "").expect("broken git");
+    assert!(check(&root).is_err());
+    fs::remove_file(root.join("demos/part/01/commands.out")).expect("removed");
+    assert!(check(&root).is_err());
+    fs::write(root.join("demos/part/stray"), "").expect("stray");
+    red(&root, "not a folder");
+    fs::remove_dir_all(root.join("demos/part")).expect("removed");
+    red(&root, "no demo");
+    fs::remove_dir(root.join("demos")).expect("removed");
+    assert!(check(&root).is_err());
+}
