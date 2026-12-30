@@ -49,7 +49,10 @@ fn value<'a>(line: Option<&'a str>, key: &str) -> Result<&'a str, String> {
 /// # Errors
 /// Any other form than the one above, no entry, or a test that is another command.
 pub fn read(yaml: &str) -> Result<Vec<Vec<&str>>, String> {
-    if let Some(c) = yaml.chars().find(|c| !matches!(c, '\n' | ' '..='~')) {
+    if let Some(c) = yaml
+        .chars()
+        .find(|c| *c == '\\' || !matches!(c, '\n' | ' '..='~'))
+    {
         return Err(format!("{c:?}: not plain text"));
     }
     if yaml.matches("falsification_tests").count() != 1 {
