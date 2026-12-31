@@ -1,0 +1,11 @@
+Made up for the check. No agent wrote this repair.
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -21,3 +21,6 @@
+     pub fn in_kg(&self) -> f64 {
+-        self.weight
++        match self.unit {
++            Unit::Kg => self.weight,
++            Unit::Lb => self.weight * 0.453_592_37,
++        }
+     }

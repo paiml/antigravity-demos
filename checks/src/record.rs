@@ -14,6 +14,8 @@ pub struct Record {
     /// How `agy` was started, and the settings file, beside the record.
     pub command: String,
     pub settings: String,
+    /// The list of MCP servers. Without one, the session used none.
+    pub servers: Option<String>,
     /// Whether the folder was trusted before the first prompt. If not, its hook may not be loaded.
     pub trusted: bool,
     /// The program of the hook, and whether `/hooks` listed the hook.
@@ -59,6 +61,8 @@ pub enum Tool {
     WriteFile,
     EditFile,
     RunCommand,
+    /// A tool of an MCP server. Its target is `server/tool`.
+    Mcp,
 }
 
 /// It ran, or this stopped it.
@@ -70,4 +74,6 @@ pub enum End {
     Rule,
     Sandbox,
     Person,
+    /// The list of servers does not offer the tool to the agent.
+    Off,
 }

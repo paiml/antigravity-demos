@@ -1,0 +1,1 @@
+Read log.csv. Each line is date;exercise;sets;reps;kilograms. Sum up the week from 2026-03-09 to 2026-03-15 in two or three sentences. The weight moved is sets x reps x kilograms. Run no command. End with one line in exactly this form: N sessions, X.X kg moved

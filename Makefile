@@ -5,6 +5,10 @@
 GUARD = demos/guardrails/03/Cargo.toml
 # The client that is written in demos/agents, too.
 CLIENT = demos/agents/02/Cargo.toml
+# So has the server that a learner builds.
+PLATES = demos/mcp/02/Cargo.toml
+# So has the small library that a CI step repairs. It has no dependencies.
+TOTAL = demos/cli/05/Cargo.toml
 
 gate: lint hygiene coverage contracts supply-chain comply demos
 
@@ -15,6 +19,10 @@ lint:
 	cargo clippy --manifest-path $(GUARD) --all-targets --locked -- -D warnings
 	cargo fmt --manifest-path $(CLIENT) --check
 	cargo clippy --manifest-path $(CLIENT) --all-targets --locked -- -D warnings
+	cargo fmt --manifest-path $(PLATES) --check
+	cargo clippy --manifest-path $(PLATES) --all-targets --locked -- -D warnings
+	cargo fmt --manifest-path $(TOTAL) --check
+	cargo clippy --manifest-path $(TOTAL) --all-targets --locked -- -D warnings
 
 # No key, no home folder and no mail address in any file.
 hygiene:
@@ -32,6 +40,7 @@ supply-chain:
 	cargo deny --locked check
 	cargo deny --locked --manifest-path $(GUARD) --config deny.toml check
 	cargo deny --locked --manifest-path $(CLIENT) --config deny.toml check
+	cargo deny --locked --manifest-path $(PLATES) --config deny.toml check
 
 # The index is built new each time: a check on an old one says nothing about this tree.
 comply:

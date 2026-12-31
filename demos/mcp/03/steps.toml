@@ -1,0 +1,81 @@
+# Two tools and no more, with the text of the command line. A wrong purge deletes nothing.
+schema_version = 1
+demo = "mcp-03"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "test-data"
+kind = "run"
+type = '''cp demos/mcp/03/log.csv demos/mcp/03/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-command-line"
+kind = "run"
+type = '''cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat > cli.txt && cat cli.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-server"
+kind = "run"
+type = '''cd demos/mcp/03 && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "two-tools"
+kind = "run"
+type = '''grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-same-text"
+kind = "run"
+type = '''cd demos/mcp/03 && printf '%b' "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "another-text-is-red"
+kind = "run"
+type = '''cd demos/mcp/03 && printf '%b' "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "three-wrong-purges"
+kind = "run"
+type = '''sed -n '3,5s/.*"text":\(".*"\),"type".*"isError":\([a-z]*\).*/refused: \2 \1/p' demos/mcp/03/got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "nothing-is-gone"
+kind = "run"
+type = '''cmp demos/mcp/03/log.csv demos/mcp/03/workouts.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-settings-ask"
+kind = "run"
+type = '''$CHECK tool demos/mcp/03/session-settings.json demos/mcp/03/.agents/mcp_config.json workout/show'''
+exit = 0
+timeout_s = 60

@@ -208,3 +208,43 @@ fn a_program_that_starts_others_is_never_allowed() {
         }
     }
 }
+
+#[test]
+fn a_tool_of_a_server_has_rules_in_the_same_order() {
+    let (show, all) = (r#""mcp(workout/show)""#, r#""mcp(workout/*)""#);
+    let said = |text: &str, tool: &str| read(text).expect("read").said_to_tool(tool);
+    let one = settings(show, "", PURGE);
+    assert_eq!(
+        said(&one, "workout/show"),
+        Said::Allow("mcp(workout/show)".to_string())
+    );
+    for other in ["workout/purge", "workout/showing", "other/show"] {
+        assert_eq!(said(&one, other), Said::Nothing, "{other}");
+    }
+    let asks = Said::Ask("mcp(workout/*)".to_string());
+    assert_eq!(said(&settings(show, all, ""), "workout/show"), asks);
+    let denies = Said::Deny("mcp(*)".to_string());
+    assert_eq!(
+        said(&settings(show, all, r#""mcp(*)""#), "workout/show"),
+        denies
+    );
+}
+
+#[test]
+fn a_rule_for_a_tool_that_is_not_read_here_is_red() {
+    for rule in [
+        "",
+        "workout",
+        "/show",
+        "workout/",
+        "*/show",
+        "a/b/c",
+        "workout/sh*",
+        "a b/c",
+    ] {
+        let text = settings(&format!("\"mcp({rule})\""), "", "");
+        let fault = read(&text).expect_err(rule);
+        assert_eq!(fault, format!("not a rule that is read here: mcp({rule})"));
+    }
+    assert!(read(&settings("\"mcp(workout/show\"", "", "")).is_err());
+}

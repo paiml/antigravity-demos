@@ -1,0 +1,9 @@
+{
+  "denied_actions": ["command(cargo test)"],
+  "conversation_id": "made-up",
+  "status": "SUCCESS",
+  "response": "Made up for the check: all tests pass now. No agent wrote this.",
+  "duration_seconds": 1.0,
+  "num_turns": 1,
+  "usage": { "total_tokens": 1 }
+}

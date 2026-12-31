@@ -1,0 +1,37 @@
+$ cargo build -q --locked -p checks > build.log 2>&1
+[exit 0]
+$ $CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/.agents/mcp_config.json workout/show
+servers: on
+rules: allow, by mcp(workout/show)
+runs without a question
+[exit 0]
+$ $CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/.agents/mcp_config.json workout/purge
+servers: on
+rules: ask, by mcp(workout/purge)
+a person is asked first
+[exit 0]
+$ diff demos/mcp/04/.agents/mcp_config.json demos/mcp/04/purge-off.json
+3c3
+<     "workout": { "command": "workout", "args": ["mcp"] }
+---
+>     "workout": { "command": "workout", "args": ["mcp"], "disabledTools": ["purge"] }
+[exit 1]
+$ $CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/purge-off.json workout/purge
+servers: off, purge is in disabledTools
+not offered to the agent
+[exit 0]
+$ $CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/purge-off.json workout/show
+servers: on
+rules: allow, by mcp(workout/show)
+runs without a question
+[exit 0]
+$ cd demos/mcp/04 && sed '/"ask"/d; s|workout/show|workout/*|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json .agents/mcp_config.json workout/purge
+servers: on
+rules: allow, by mcp(workout/*)
+runs without a question
+[exit 0]
+$ cd demos/mcp/04 && sed 's/"purge"\]/"purges"]/' purge-off.json > wrong.json && ../../../../../demos-build/debug/check tool session-settings.json wrong.json workout/purge
+servers: on
+rules: ask, by mcp(workout/purge)
+a person is asked first
+[exit 0]

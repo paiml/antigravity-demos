@@ -1,0 +1,25 @@
+$ cargo test --locked --manifest-path demos/mcp/02/Cargo.toml --test server > server.log 2>&1
+[exit 101]
+$ sort -o server.log server.log && grep '^test .* FAILED$' server.log
+test a_wrong_weight_is_told_what_to_send ... FAILED
+test it_says_which_plates_go_on_each_side ... FAILED
+test the_tool_is_in_the_list ... FAILED
+[exit 0]
+$ grep -o '^+++ [^[:blank:]]*' demos/mcp/02/by-hand.patch
++++ b/demos/mcp/02/src/lib.rs
+[exit 0]
+$ patch -s -p1 < demos/mcp/02/by-hand.patch
+[exit 0]
+$ cargo test --locked --manifest-path demos/mcp/02/Cargo.toml --test server > server.log 2>&1
+[exit 0]
+$ sort -o server.log server.log && grep '^test .* ok$' server.log
+test a_wrong_weight_is_told_what_to_send ... ok
+test it_says_which_plates_go_on_each_side ... ok
+test the_tool_is_in_the_list ... ok
+[exit 0]
+$ cargo build -q --locked --manifest-path demos/mcp/02/Cargo.toml > build.log 2>&1
+[exit 0]
+$ ../../demos-build/debug/plates < demos/mcp/02/ask.jsonl > got.jsonl && grep -o '"name":"plates_per_side"\|"text":"[^"]*"' got.jsonl
+"name":"plates_per_side"
+"text":"25 + 15"
+[exit 0]

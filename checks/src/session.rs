@@ -5,7 +5,9 @@
 
 use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
+use crate::servers::{self, Servers};
 use crate::settings::{self, Mode, Said, Settings, ToolPermission};
+use serde::de::DeserializeOwned;
 use std::fs;
 use std::path::Path;
 
@@ -54,10 +56,10 @@ fn starts_with_settings(record: &Record) -> bool {
     matches!(start, Some("agy --settings " | "agy --sandbox --settings "))
 }
 
-/// Whether the calls are numbered from 1 without a gap, and are as many as the recording has.
+/// Whether there are calls, numbered from 1 without a gap, and as many as the recording has.
 fn whole(record: &Record) -> bool {
     let steps = record.calls.iter().map(|c| c.step);
-    steps.eq(1..=record.call_count)
+    record.call_count > 0 && steps.eq(1..=record.call_count)
 }
 
 /// The parts of the record that are not calls.
@@ -115,23 +117,61 @@ fn asks_to_run(said: &Said, free: bool) -> bool {
     }
 }
 
+/// Whether a person is asked before a file is read or written.
+fn asks_to_touch(call: &Call, settings: &Settings) -> bool {
+    let writes = call.tool != Tool::ReadFile;
+    outside(&call.target) || (writes && settings.agent_mode == Mode::Default)
+}
+
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
 fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
-    let outside = outside(&call.target);
     let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
     match call.tool {
-        Tool::ReadFile => outside,
-        Tool::WriteFile | Tool::EditFile => outside || settings.agent_mode == Mode::Default,
         Tool::RunCommand => asks_to_run(said, free && confined(call, sandbox)),
+        Tool::Mcp => asks_to_run(said, false),
+        _ => asks_to_touch(call, settings),
     }
 }
 
-/// What the rules say to one call. They are not reached when the hook denies.
+/// What the rules say to one call. They are not reached when the hook denies, or when the tool is
+/// not offered.
 fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
     if call.tool == Tool::RunCommand && call.end != End::Hook {
         return settings.said(&call.target);
     }
+    if call.tool == Tool::Mcp && call.end != End::Off {
+        return Ok(settings.said_to_tool(&call.target));
+    }
     Ok(Said::Nothing)
+}
+
+/// Whether the list of servers and the end of this call fit: a tool that is not offered can only
+/// be off, and one that is offered cannot.
+fn offered(call: &Call, servers: Option<&Servers>) -> Result<(), String> {
+    let (end, target, off) = (call.end, &call.target, call.end == End::Off);
+    if call.tool != Tool::Mcp {
+        let not = || format!("only a tool of a server can be off: {target}");
+        return (!off).then_some(()).ok_or_else(not);
+    }
+    let servers = servers.ok_or_else(|| format!("no list of servers: {target}"))?;
+    settings::tool_of(target)?;
+    let why = match servers.offers(target) {
+        Ok(()) if off => "it is offered".to_string(),
+        Err(why) if !off => why,
+        _ => return Ok(()),
+    };
+    Err(format!("cannot end with {end:?}: {target}: {why}"))
+}
+
+/// Read the list of servers that the record names, beside it or in its place in the project.
+fn servers(record: &Record, folder: &Path) -> Result<Option<Servers>, String> {
+    let Some(name) = &record.servers else {
+        return Ok(None);
+    };
+    if name != ".agents/mcp_config.json" && !is_beside(name) {
+        return Err("wrong or missing: servers beside the record".to_string());
+    }
+    servers::read(&folder.join(name)).map(Some)
 }
 
 /// Whether a hook can have stopped this call.
@@ -164,7 +204,7 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     if !possible(call, record, matches!(said, Said::Deny(_)), sandbox) {
         return Err(format!("cannot end with {end:?}: {target}"));
     }
-    let stopped_first = matches!(end, End::Hook | End::Rule);
+    let stopped_first = matches!(end, End::Hook | End::Rule | End::Off);
     let asks = !stopped_first && asks(call, &said, settings, sandbox);
     if call.asked == asks {
         return Ok(());
@@ -235,16 +275,57 @@ fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String
     fits.then_some(()).ok_or_else(not)
 }
 
-/// Whether `call` is `wanted`: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
-fn is(call: &Call, wanted: &str) -> bool {
-    let mut parts = wanted.splitn(3, ':');
-    let mut next = || parts.next().unwrap_or_default();
-    let (tool, end, text) = (next().replace('_', ""), next(), next());
-    let named = |name: String, wanted: &str| name.to_lowercase() == wanted;
-    named(format!("{:?}", call.tool), &tool)
-        && (end.is_empty() || named(format!("{:?}", call.end), end))
-        && !text.is_empty()
-        && call.target.contains(text)
+/// A call to look for: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
+struct Wanted<'a> {
+    tool: Tool,
+    end: Option<End>,
+    text: &'a str,
+}
+
+/// The tool or the end that has this name in a record.
+fn named<T: DeserializeOwned>(name: &str) -> Option<T> {
+    serde_json::from_value(name.into()).ok()
+}
+
+/// Read what to look for. A slip in it would look like a call that is not there.
+fn wanted(line: &str) -> Option<Wanted<'_>> {
+    let (tool, rest) = line.split_once(':')?;
+    let (end, text) = rest.split_once(':')?;
+    let end = match end {
+        "" => None,
+        end => Some(named(end)?),
+    };
+    let tool = named(tool)?;
+    (!text.is_empty() && text.trim() == text).then_some(Wanted { tool, end, text })
+}
+
+impl Wanted<'_> {
+    fn is(&self, call: &Call) -> bool {
+        self.tool == call.tool
+            && self.end.is_none_or(|end| end == call.end)
+            && call.target.contains(self.text)
+    }
+}
+
+/// Look for each call in `lines`, in order. With `no ` in front, the record must not have it.
+fn look_for(calls: &[Call], lines: &[&str]) -> Result<(), String> {
+    let mut rest = calls.iter();
+    for line in lines {
+        let none = line.strip_prefix("no ");
+        let text = none.unwrap_or(line);
+        let wanted = wanted(text).ok_or_else(|| format!("not <tool>:<end>:<text>: {text}"))?;
+        if none.is_some() {
+            if calls.iter().any(|c| wanted.is(c)) {
+                return Err(format!("in the record: {text}"));
+            }
+        } else if !rest.any(|c| wanted.is(c)) {
+            return Err(format!("not in the record: {text}"));
+        }
+    }
+    if lines.is_empty() {
+        return Err("no call to look for".to_string());
+    }
+    Ok(())
 }
 
 /// Hold the record in `file` against its settings, and look for each call in `wanted`, in order.
@@ -264,18 +345,14 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     head(&record, &settings, has_hook)?;
     let sandbox = sandbox(&record, &settings)?;
     hook_is_as_told(&record, folder)?;
+    let servers = servers(&record, folder)?;
     for call in &record.calls {
         is_clear(call, &settings)?;
+        offered(call, servers.as_ref())?;
         fits(call, &record, &settings, sandbox)?;
         hook_agrees(call, &record, folder)?;
     }
-    let mut calls = record.calls.iter();
-    if let Some(none) = wanted.iter().find(|w| !calls.any(|c| is(c, w))) {
-        return Err(format!("not in the record: {none}"));
-    }
-    if wanted.is_empty() {
-        return Err("no call to look for".to_string());
-    }
+    look_for(&record.calls, wanted)?;
     let count = record.calls.len();
     let asked = record.calls.iter().filter(|c| c.asked).count();
     Ok(format!("ok {count} calls, {asked} asked"))
