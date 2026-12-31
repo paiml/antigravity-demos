@@ -1,5 +1,5 @@
 //! The program itself, on Google's printed answers and a made-up session. It never reaches the
-//! network: a live run stops here before its first call.
+//! network: `tests/no-network/curl` stands in for curl.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,10 +7,13 @@ use std::process::Command;
 
 /// Run the program in `dir`, with a made-up key or none. Gives its exit code and what it printed.
 fn run(dir: &Path, words: &[&str], key: &str) -> (Option<i32>, String) {
+    let stand_in = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/no-network");
+    let path = format!("{stand_in}:{}", std::env::var("PATH").expect("PATH"));
     let mut program = Command::new(env!("CARGO_BIN_EXE_workout-agent"));
     program
         .args(words)
         .current_dir(dir)
+        .env("PATH", path)
         .env("GEMINI_API_KEY", key);
     let done = program
         .env("WORKOUT_FILE", "log.csv")
@@ -80,6 +83,22 @@ fn a_stored_talk_runs_again() {
         text.ends_with("1-answer.json: 0 fields taken out \n"),
         "{text}"
     );
+}
+
+#[test]
+fn a_live_run_keeps_the_key_for_curl_alone() {
+    let dir = place("key");
+    let words = ["live", "request.json", "new"];
+    let (code, text) = run(&dir, &words, "made-up");
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.starts_with("round 1: Completed"), "{text}");
+    let kept = |name: &str| fs::read_to_string(dir.join(name)).expect(name);
+    assert_eq!(kept("new/1-answer.json"), kept("done.json"));
+    assert!(!kept("new/1-request.json").contains("made-up"));
+    let got = kept("curl.txt");
+    assert!(got.contains("\nheader = \"x-goog-api-key: made-up\"\n"));
+    assert!(got.contains("\nproto = \"=https\"\n"));
+    assert!(!got.contains("GEMINI_API_KEY"), "{got}");
 }
 
 #[test]

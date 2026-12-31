@@ -13,7 +13,7 @@ const KEY: &str = "made-up_key.1";
 /// the list of processes at that moment.
 fn serve(answer: &'static str) -> (String, JoinHandle<(String, Value, String)>) {
     let server = TcpListener::bind("127.0.0.1:0").expect("server");
-    let url = format!("http://{}/", server.local_addr().expect("address"));
+    let url = format!("https://{}/", server.local_addr().expect("address"));
     let served = thread::spawn(move || {
         let (mut stream, _) = server.accept().expect("a request");
         let mut reader = BufReader::new(stream.try_clone().expect("stream"));
@@ -38,11 +38,20 @@ fn serve(answer: &'static str) -> (String, JoinHandle<(String, Value, String)>) 
     (url, served)
 }
 
+/// The client with another program in the place of `curl`.
+fn client(url: &str, program: &str) -> Curl {
+    let mut curl = Curl::new(url, KEY).expect("client");
+    curl.program = program.to_string();
+    curl
+}
+
+const OVER_HTTP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/over-http/curl");
+
 #[test]
 fn the_request_arrives_and_the_key_is_not_in_the_list_of_processes() {
     let (url, served) = serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
-    let request = json!({"input": "a \"word\", a \\ and\na new line, é, @file"});
-    let answer = Curl::new(&url, KEY).expect("key").send(&request);
+    let request = json!({"input": "a \"word\", a \\ and \\n and\na new line, é, @file"});
+    let answer = client(&url, OVER_HTTP).send(&request);
     assert_eq!(answer.as_deref(), Ok("{}"));
     let (head, body, list) = served.join().expect("server");
     assert_eq!(body, request);
@@ -54,30 +63,62 @@ fn the_request_arrives_and_the_key_is_not_in_the_list_of_processes() {
 }
 
 #[test]
-fn a_failed_request_is_an_error_with_what_the_server_said() {
-    let (url, served) = serve("HTTP/1.1 400 Bad\r\nContent-Length: 7\r\n\r\nmade up");
-    let fault = Curl::new(&url, KEY).expect("key").send(&json!({}));
+fn a_failed_request_is_an_error_without_the_key() {
+    let said = "HTTP/1.1 400 Bad\r\nContent-Length: 21\r\n\r\nmade-up_key.1 made up";
+    let (url, served) = serve(said);
+    let fault = client(&url, OVER_HTTP).send(&json!({}));
     let fault = fault.expect_err("400");
     assert!(
-        fault.contains("400") && fault.ends_with("made up"),
+        fault.contains("400") && fault.ends_with("<key> made up"),
         "{fault}"
     );
     assert!(!fault.contains(KEY));
     served.join().expect("server");
 }
 
+/// `ls` does not know our words, and `true` says nothing: both stop before they have read a request
+/// that is longer than a pipe holds.
 #[test]
-fn a_wrong_key_or_a_long_request_is_never_sent() {
-    for key in ["", "a b", "a\"\nurl = \"b"] {
-        let fault = Curl::new("http://127.0.0.1:1/", key).err();
-        assert_eq!(
-            fault.as_deref(),
-            Some("GEMINI_API_KEY is empty or not a key")
-        );
+fn a_curl_that_stops_early_is_an_error_with_its_own_message() {
+    let long = json!({ "input": "x".repeat(80_000) });
+    let fault = |program| client("https://127.0.0.1:1/", program).send(&long);
+    let said = fault("ls").expect_err("ls");
+    assert!(said.contains("--disable"), "{said}");
+    let said = fault("true").expect_err("true");
+    assert!(said.starts_with("curl: Broken pipe"), "{said}");
+    let said = fault("no-such-program").expect_err("nothing");
+    assert!(said.starts_with("curl: No such file"), "{said}");
+}
+
+#[test]
+fn a_wrong_address_or_a_wrong_key_makes_no_client() {
+    for url in [
+        "http://127.0.0.1/",
+        "https://",
+        "file:///etc/hosts",
+        "https://a/\"b",
+        "https://a/\nverbose",
+        "https://a/\\",
+    ] {
+        let fault = Curl::new(url, KEY).err();
+        let said = "the address is not a plain https address";
+        assert_eq!(fault.as_deref(), Some(said), "{url}");
     }
-    let long = json!({ "input": "x".repeat(90_000) });
-    let fault = Curl::new("http://127.0.0.1:1/", KEY)
-        .expect("key")
-        .send(&long);
+    for key in ["", "a b", "a\"\nurl = \"b"] {
+        let fault = Curl::new("https://127.0.0.1:1/", key).err();
+        let said = "GEMINI_API_KEY is empty or not a key";
+        assert_eq!(fault.as_deref(), Some(said), "{key}");
+    }
+}
+
+/// The line in the settings has 29 signs more than this text.
+#[test]
+fn the_longest_request_arrives_whole_and_a_longer_one_is_not_sent() {
+    let (url, served) = serve("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+    let request = |long| json!({ "input": "x".repeat(long) });
+    let mut client = client(&url, OVER_HTTP);
+    assert!(client.send(&request(90_000 - 29)).is_ok());
+    assert_eq!(served.join().expect("server").1, request(90_000 - 29));
+    let fault = client.send(&request(90_000 - 28));
     assert_eq!(fault, Err("the request is too long".to_string()));
 }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# It stands in for curl: no network. It keeps what it got and gives the answer that is there.
+{ env; cat; } > curl.txt
+cat done.json
