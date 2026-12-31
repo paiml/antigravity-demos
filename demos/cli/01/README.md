@@ -1,0 +1,26 @@
+# Start, stop and resume
+
+A session is told a goal that stands in no file. Then it is left, continued, and later opened again
+by its id. If the goal comes back, it came from the conversation.
+
+- `agy -c` continues the most recent conversation of this folder
+- `agy -r <id>` opens the one with this id
+- `agy conversations list` shows the conversations of the whole machine, also those of other work.
+  With the ids of this demo in `ids.txt`, one in a line, only its own lines are shown:
+
+```text
+agy conversations list --sort age --limit 0 | grep -F -f ids.txt
+```
+
+`--sort age` puts the oldest first, so a small `--limit` can miss the newest. An empty line in
+`ids.txt` would let every line through; the check is red on it, so it runs before the list.
+
+`prompts.txt` has the four prompts. Each start gets `--settings ./session-settings.json`: default
+mode, no rule.
+
+## Which half proves what
+
+- **The check**: the first, the continued and the resumed conversation have one id, the new one has
+  another; and the goal in the file is the one that was given. Every other case is red.
+- **The session** has not been run yet. The files named `made-up` are made up and only show that the
+  check works.

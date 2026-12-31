@@ -1,0 +1,81 @@
+# What tells one conversation from another. The session is still to come.
+schema_version = 1
+demo = "cli-01"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "demos/cli/01"
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../../../../demos-build", CHECK = "../../../../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > ../../../build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-week"
+kind = "run"
+type = '''WORKOUT_FILE=log.csv ../../../../../demos-build/debug/workout week --of 2026-03-09'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "one-conversation"
+kind = "run"
+type = '''$CHECK talks made-up-ids.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "only-our-own-lines-of-the-list"
+kind = "run"
+type = '''grep -F -f made-up-ids.txt made-up-list.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-new-conversation"
+kind = "run"
+type = '''sed '2s/1$/3/' made-up-ids.txt > wrong.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-new-conversation-is-red"
+kind = "run"
+type = '''$CHECK talks wrong.tmp'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-an-empty-line"
+kind = "run"
+type = '''sed '3s/.*//' made-up-ids.txt > empty.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "an-empty-line-is-red"
+kind = "run"
+type = '''$CHECK talks empty.tmp'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-another-goal"
+kind = "run"
+type = '''echo '3 sessions, 5000 kg' > goal.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "another-goal-is-red"
+kind = "run"
+type = '''diff goal.tmp right-goal.txt'''
+exit = 1
+timeout_s = 60
