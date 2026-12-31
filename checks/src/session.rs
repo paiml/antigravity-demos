@@ -117,10 +117,17 @@ fn asks_to_run(said: &Said, free: bool) -> bool {
     }
 }
 
+/// Whether `agy` reads its own description of a tool. It asks nobody for that, though the file lies
+/// outside the folder. This is from real sessions, 1.6.7, and not from the documents.
+fn is_own(call: &Call) -> bool {
+    let own = call.target.strip_prefix("~/.gemini/antigravity-cli/mcp/");
+    call.tool == Tool::ReadFile && own.is_some_and(|rest| !rest.split('/').any(|p| p == ".."))
+}
+
 /// Whether a person is asked before a file is read or written.
 fn asks_to_touch(call: &Call, settings: &Settings) -> bool {
     let writes = call.tool != Tool::ReadFile;
-    outside(&call.target) || (writes && settings.agent_mode == Mode::Default)
+    (outside(&call.target) && !is_own(call)) || (writes && settings.agent_mode == Mode::Default)
 }
 
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.

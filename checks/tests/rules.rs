@@ -210,6 +210,25 @@ fn a_program_that_starts_others_is_never_allowed() {
 }
 
 #[test]
+fn one_line_of_cargo_is_read_where_nothing_is_guarded() {
+    let rule = r#""command(cargo test)""#;
+    let allows = Ok(Said::Allow("command(cargo test)".to_string()));
+    let free = settings(rule, "", "");
+    assert_eq!(said(&free, "cargo test --locked"), allows);
+    for line in [
+        "cargo test",
+        "cargo test --locked --config x=/tmp/x",
+        "cargo test --locked && cargo test --config x",
+        "x/cargo test --locked",
+    ] {
+        assert!(said(&free, line) != allows, "{line}");
+    }
+    for guarded in [settings(rule, PURGE, ""), settings(rule, "", PURGE)] {
+        assert!(said(&guarded, "cargo test --locked").is_err());
+    }
+}
+
+#[test]
 fn a_tool_of_a_server_has_rules_in_the_same_order() {
     let (show, all) = (r#""mcp(workout/show)""#, r#""mcp(workout/*)""#);
     let said = |text: &str, tool: &str| read(text).expect("read").said_to_tool(tool);

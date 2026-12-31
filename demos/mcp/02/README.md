@@ -28,5 +28,8 @@ cargo run -q --locked < ask.jsonl
   the change they are green, and the program answers over its input and output.
 - `by-hand.patch` is that change. It was written together with this demo, as a way through without
   a session. It is **not** what an agent answered to the prompt above.
-- **The session**: that an agent finds its own change. **No session is recorded yet.** It adds
-  `solution.patch` and `session.toml`, and their steps.
+- **The session** (`session.toml`, 31 December 2026, `agy` 1.6.7): the agent found its own change,
+  `solution.patch`, in `src/lib.rs` alone. The check takes `by-hand.patch` back, puts this one in
+  its place, and runs the same tests and the same questions.
+- The agent asked before it read the three files in `app/mcp`, outside this folder. It also read
+  `commands.out`, where the answer `25 + 15` stands. The tests ask for more than that one answer.

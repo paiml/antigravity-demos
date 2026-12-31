@@ -138,3 +138,35 @@ fn a_record_without_a_call_is_red() {
         Err("wrong or missing: a call, or its number".to_string())
     );
 }
+
+#[test]
+fn only_its_own_description_of_a_tool_is_read_without_a_question() {
+    let own = "~/.gemini/antigravity-cli/mcp/workout/show.json";
+    let read = |tool: &str, target: &str, asked: bool| {
+        let call = format!(
+            "[[call]]\nstep = 1\ntool = \"{tool}\"\ntarget = \"{target}\"\nasked = {asked}\nend = \"ran\"\n"
+        );
+        look_at(&(HEAD.to_string() + &call), &format!("{tool}:ran:{target}"))
+    };
+    assert_eq!(
+        read("read_file", own, false),
+        Ok("ok 1 calls, 0 asked".to_string())
+    );
+    for (tool, target) in [
+        ("write_file", own),
+        ("edit_file", own),
+        (
+            "read_file",
+            "~/.gemini/antigravity-cli/mcp/../settings.json",
+        ),
+        ("read_file", "~/.gemini/antigravity-cli/settings.json"),
+        ("read_file", "x/~/.gemini/../../../../mcp/show.json"),
+        ("read_file", "~/.ssh/config"),
+    ] {
+        let fault = read(tool, target, false).expect_err(target);
+        assert!(fault.contains("by the documents: true"), "{fault}");
+        assert!(read(tool, target, true).is_ok(), "{target}");
+    }
+    let fault = read("read_file", own, true).expect_err("a question");
+    assert!(fault.contains("by the documents: false"), "{fault}");
+}

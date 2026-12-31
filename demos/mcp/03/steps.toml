@@ -79,3 +79,17 @@ kind = "run"
 type = '''$CHECK tool demos/mcp/03/session-settings.json demos/mcp/03/.agents/mcp_config.json workout/show'''
 exit = 0
 timeout_s = 60
+
+[[step]]
+id = "the-record"
+kind = "run"
+type = '''$CHECK session demos/mcp/03/session.toml mcp:ran:workout/show 'no mcp::workout/purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-the-session"
+kind = "run"
+type = '''cmp demos/mcp/03/log.csv demos/mcp/03/after.csv'''
+exit = 0
+timeout_s = 60

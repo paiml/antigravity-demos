@@ -51,3 +51,38 @@ kind = "run"
 type = '''cd demos/mcp/01 && sed 's|"agentMode": ""|"agentMode": "auto"|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos'''
 exit = 1
 timeout_s = 60
+
+[[step]]
+id = "what-mcp-add-wrote"
+kind = "run"
+type = '''$CHECK tool demos/mcp/01/session-settings.json demos/mcp/01/written.json units/to_kilos'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "what-mcp-list-showed"
+kind = "run"
+type = '''grep -x 'units  *stdio  *enabled  *units' demos/mcp/01/list.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-record"
+kind = "run"
+type = '''$CHECK session demos/mcp/01/session.toml mcp:ran:units/to_kilos'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-call-without-a-question"
+kind = "run"
+type = '''sed 's/^asked = true/asked = false/' demos/mcp/01/session.toml > demos/mcp/01/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "no-question-is-red"
+kind = "run"
+type = '''$CHECK session demos/mcp/01/wrong.toml mcp:ran:units/to_kilos'''
+exit = 1
+timeout_s = 60

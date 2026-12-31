@@ -57,6 +57,10 @@ const PROGRAMS: [&str; 11] = [
 /// These can start any other program by an option or a file, so no line with them is allowed here.
 const STARTERS: [&str; 3] = ["cargo", "find", "git"];
 
+/// The one line with a starter that is read. No option in it names another program, and it is allowed
+/// only where no rule denies or asks, so there is nothing that it could get round.
+const CLEAR: [&str; 3] = ["cargo", "test", "--locked"];
+
 /// Read a settings file.
 ///
 /// # Errors
@@ -160,6 +164,12 @@ fn hit_one(commands: &[Vec<&str>], rules: &[String]) -> Option<String> {
     commands.iter().find_map(|c| hit(c, rules))
 }
 
+/// Whether this command can start a program that the rules do not see.
+fn starts(command: &[&str], guarded: bool) -> bool {
+    let known = !guarded && command == CLEAR;
+    !known && program(command[0]).is_some_and(|p| STARTERS.contains(&p))
+}
+
 /// Whether the words of a rule stand behind another word. They may still be what runs.
 fn is_behind(commands: &[Vec<&str>], rules: &[String]) -> bool {
     let behind = |c: &Vec<&str>| {
@@ -222,6 +232,13 @@ impl Settings {
         is_near_one(&commands, deny) || is_near_one(&commands, ask)
     }
 
+    /// Whether one of these can start a program that the rules do not see.
+    fn starts_others(&self, commands: &[Vec<&str>]) -> bool {
+        let Permissions { deny, ask, .. } = &self.permissions;
+        let guarded = !(deny.is_empty() && ask.is_empty());
+        commands.iter().any(|c| starts(c, guarded))
+    }
+
     /// Deny goes before ask, and ask before allow. One command of a chain is enough to deny or to
     /// ask; to allow, each needs a rule.
     ///
@@ -249,8 +266,7 @@ impl Settings {
         }
         let all: Option<Vec<String>> = commands.iter().map(|c| hit(c, allow)).collect();
         let first = all.and_then(|rules| rules.into_iter().next());
-        let starts = |c: &Vec<&str>| program(c[0]).is_some_and(|p| STARTERS.contains(&p));
-        if first.is_some() && (self.is_near_a_guard(line) || commands.iter().any(starts)) {
+        if first.is_some() && (self.is_near_a_guard(line) || self.starts_others(&commands)) {
             return Err(unclear());
         }
         Ok(first.map_or(Said::Nothing, Said::Allow))

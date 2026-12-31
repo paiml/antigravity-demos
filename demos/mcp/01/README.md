@@ -27,6 +27,7 @@ and has no rule for the tool. Sources: Google's pages on permissions and setting
   documents, that these settings ask. A planted `allow` rule gives another answer.
   `example.json` is a list of servers **written by hand** for this check, in the form of Google's
   page. It is not what `agy mcp add` wrote.
-- **The session**: that `agy` connects the server, lists it, asks, and gets 102.06 kg.
-  **No session is recorded yet.** It adds `session.toml`, `written.json` and `list.txt`, and
-  their steps.
+- **The session** (`session.toml`, 31 December 2026, `agy` 1.6.7): `agy` read its own description
+  of the tool, asked, and after a yes it answered 102.06 kg. `written.json` is the file that
+  `agy mcp add` wrote, and `list.txt` is what `agy mcp list` showed. The answer itself is in the
+  recording, not in these files.

@@ -34,5 +34,9 @@ mode and no rule. So it is the rule that makes the difference here.
 - **The check** (`steps.toml`): `check tool` reads both files by the order in Google's documents:
   deny before ask, ask before allow. Two planted faults, a rule for the whole server and a wrong
   word in the list, give another answer. This is our reading of the documents, not `agy` itself.
-- **The session**: that `agy` does the same. **No session is recorded yet.** It adds
-  `session-ask.toml`, `session-off.toml` and `after.csv`, and their steps.
+- **The sessions** (31 December 2026, `agy` 1.6.7). `session-ask.toml`: `show` ran without a
+  question, `purge` asked, and the answer was no. `session-off.toml`: the same request with `purge`
+  off. The agent had no such tool. It asked to list two folders in the terminal, and the answer
+  was no. `after.csv` is the log after both, and nothing changed.
+
+Open `/mcp` before the first prompt: demo 03 says why.
