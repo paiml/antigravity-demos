@@ -2,6 +2,7 @@
 
 pub mod answer;
 pub mod run;
+pub mod store;
 pub mod tell;
 pub mod tools;
 pub mod transport;
