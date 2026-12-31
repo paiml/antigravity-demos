@@ -140,3 +140,19 @@ fn a_live_run_needs_a_key_a_new_folder_and_a_request() {
     }
     assert!(!dir.join("new").exists() && !dir.join("curl.txt").exists());
 }
+
+#[test]
+fn no_variable_is_needed_to_read_an_answer() {
+    let dir = place("bare");
+    let mut program = Command::new(env!("CARGO_BIN_EXE_workout-agent"));
+    program.args(["read", "done.json"]).current_dir(&dir);
+    program
+        .env_remove("WORKOUT_FILE")
+        .env_remove("GEMINI_API_KEY");
+    let done = program.output().expect("program");
+    assert_eq!(done.status.code(), Some(0));
+    assert_eq!(
+        done.stdout,
+        run(&dir, &["read", "done.json"], "").1.into_bytes()
+    );
+}

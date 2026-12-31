@@ -167,3 +167,17 @@ fn a_folder_that_is_no_session_is_not_stripped() {
     let fault = strip(&place, &place.join("b")).expect_err("not JSON");
     assert!(fault.contains("1-request.json: "), "{fault}");
 }
+
+/// Such an answer has no fields to take out. It is copied as it is.
+#[test]
+fn an_answer_that_is_no_object_is_kept() {
+    let place = session("list");
+    fs::write(place.join("raw/2-answer.json"), "[1]").expect("file");
+    let told = strip(&place.join("raw"), &place.join("clean")).expect("stripped");
+    assert!(told.contains("2-answer.json: 0 fields taken out"), "{told}");
+    let copy = fs::read_to_string(place.join("clean/2-answer.json")).expect("copy");
+    assert_eq!(
+        serde_json::from_str::<Value>(&copy).expect("json"),
+        json!([1])
+    );
+}
