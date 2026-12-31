@@ -68,8 +68,8 @@ falsification_tests:
     if_fails: A stored answer stands behind a question that nobody asked
   - id: FALSIFY-AGT-007
     rule: A stripped session has no real id
-    prediction: no planted id is left in any file
-    test: cargo test -p workout-agent --test store no_real_id_is_left_and_the_same_id_has_one_name -- --exact
+    prediction: no planted id or signature is left, at any depth
+    test: cargo test -p workout-agent --test store no_real_id_is_left_at_any_depth -- --exact
     if_fails: The ids of an account are public
   - id: FALSIFY-AGT-008
     rule: The key is not in the list of processes

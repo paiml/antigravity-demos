@@ -24,6 +24,20 @@ pub fn json(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| fault(path, e))
 }
 
+/// Write these files, by name and text, to a new folder: all of them, or no folder.
+///
+/// # Errors
+/// The folder is there already, or a file cannot be written.
+pub fn folder(dir: &Path, files: &[(String, String)]) -> Result<(), String> {
+    fs::create_dir(dir).map_err(|e| fault(dir, e))?;
+    let mut files = files.iter();
+    let written = files.try_for_each(|(name, text)| fs::write(dir.join(name), text));
+    written.map_err(|e| {
+        let _ = fs::remove_dir_all(dir); // it is new, so all in it is ours
+        fault(dir, e)
+    })
+}
+
 /// Another transport, and each call of it goes into a new folder.
 pub struct Record<'a> {
     by: &'a mut dyn Transport,

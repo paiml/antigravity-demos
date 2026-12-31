@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
-use workout_agent::store::{Record, Replay};
+use workout_agent::store::{Record, Replay, folder};
 use workout_agent::strip::strip;
 use workout_agent::transport::Transport;
 
@@ -110,6 +110,53 @@ fn no_real_id_is_left_and_the_same_id_has_one_name() {
     assert_eq!(second["input"][0]["call_id"], "call-1");
     let request: Value = serde_json::from_str(&read("1-request.json")).expect("json");
     assert_eq!(request["environment"], "remote");
+}
+
+/// Ids and signatures can stand at any depth. What a tool gets and gives is data: its `id` stays.
+#[test]
+fn no_real_id_is_left_at_any_depth() {
+    let place = place("deep");
+    let sandbox = json!({"type": "remote", "network": "disabled", "id": "real-1",
+        "parts": [{"id": "real-1"}]});
+    let deep = json!([{"type": "model_output", "content": [{"type": "text", "text": "a",
+        "thought_signature": "real-2", "more": {"id": "real-3", "thoughtSignature": "real-4"}}]},
+        {"type": "function_result", "call_id": "real-3", "result": [{"id": "stays", "signature": "real-5"}]}]);
+    let mut same = Same(json!({"id": "real-6", "environment_id": "real-1", "steps": deep}));
+    let mut record = Record::new(&mut same, &place.join("raw")).expect("new");
+    let request = json!({"environment": sandbox, "input": deep});
+    record.send(&request).expect("answer");
+    strip(&place.join("raw"), &place.join("clean")).expect("stripped");
+    let read = |name: &str| fs::read_to_string(place.join("clean").join(name)).expect(name);
+    let (request, answer) = (read("1-request.json"), read("1-answer.json"));
+    assert!(
+        !format!("{request}{answer}").contains("real-"),
+        "{request}{answer}"
+    );
+    let request: Value = serde_json::from_str(&request).expect("json");
+    let sandbox = json!({"type": "remote", "network": "disabled", "id": "environment-1",
+        "parts": [{"id": "environment-1"}]});
+    assert_eq!(request["environment"], sandbox);
+    let answer: Value = serde_json::from_str(&answer).expect("json");
+    assert_eq!(answer["environment_id"], "environment-1");
+    assert_eq!(answer["steps"], request["input"]);
+    assert_eq!(answer["steps"][0]["content"][0]["more"]["id"], "call-1");
+    assert_eq!(answer["steps"][1]["call_id"], "call-1");
+    assert_eq!(answer["steps"][1]["result"][0]["id"], "stays");
+}
+
+/// The second file is not whole, or cannot be written: then the first one is not there either.
+#[test]
+fn no_half_of_a_session_is_left() {
+    let place = session("half");
+    fs::write(place.join("raw/2-answer.json"), "{").expect("file");
+    let fault = strip(&place.join("raw"), &place.join("clean")).expect_err("not JSON");
+    assert!(fault.contains("2-answer.json: "), "{fault}");
+    let files = ["a.json", "none/b.json"].map(|name| (name.to_string(), String::new()));
+    assert!(folder(&place.join("clean"), &files).is_err());
+    assert!(!place.join("clean").exists());
+    assert_eq!(folder(&place.join("clean"), &files[..1]), Ok(()));
+    assert!(folder(&place.join("clean"), &files[..1]).is_err());
+    assert!(place.join("clean/a.json").exists());
 }
 
 #[test]
