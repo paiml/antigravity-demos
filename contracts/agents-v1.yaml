@@ -1,0 +1,85 @@
+metadata:
+  version: 1.0.0
+  kind: pattern
+  created: '2026-12-31'
+  author: Pragmatic AI Labs
+  description: A client for a hosted agent that reads strictly, runs only what is on its list, and always ends
+  references: [Popper (1959) The Logic of Scientific Discovery]
+equations:
+  answer_is_whole:
+    formula: 'read(a) = ok implies forall f in used_fields, typed(a, f) = 1'
+    domain: an answer a of the API
+    codomain: an answer or a fault
+    invariants: [an unknown status is a fault, a call that the sandbox has run is not open]
+  only_the_list_runs:
+    formula: 'ran(c) implies name(c) in allowed and words(c) = 2'
+    domain: a call c of the agent
+    codomain: ran or refused
+    invariants: [a refused call gets an answer, a refused call changes no file]
+  loop_ends:
+    formula: 'rounds(w) <= max_rounds and forall r in rounds(w), spent_before(r) < max_tokens'
+    domain: a piece of work w
+    codomain: a report or a fault
+    invariants: [each later request names the talk and the sandbox]
+  session_holds:
+    formula: 'replay(s) = ok implies forall r in requests(s), built(r) = stored(r)'
+    domain: a stored session s
+    codomain: a report or a fault
+    invariants: [a stripped session has no real id]
+proof_obligations:
+  - type: invariant
+    property: A call runs only when its name is on the list
+    formal: 'forall c, ran(c) implies name(c) in allowed'
+    applies_to: only_the_list_runs
+  - type: invariant
+    property: The loop makes no more calls than its limit
+    formal: 'forall w, rounds(w) <= max_rounds'
+    applies_to: loop_ends
+falsification_tests:
+  - id: FALSIFY-AGT-001
+    rule: One changed field makes a stored answer red
+    prediction: each of thirteen changes gives a fault
+    test: cargo test -p workout-agent --test answer one_changed_field_is_red -- --exact
+    if_fails: The client goes on with an answer that it did not understand
+  - id: FALSIFY-AGT-002
+    rule: A purge never runs, whatever it is called
+    prediction: each name gets a refusal and the log stays as it is
+    test: cargo test -p workout-agent --test tools purge_is_refused_and_the_log_stays -- --exact
+    if_fails: The agent can delete the training log
+  - id: FALSIFY-AGT-003
+    rule: No argument turns show into another command
+    prediction: each planted argument gets a refusal and the log stays as it is
+    test: cargo test -p workout-agent --test tools no_argument_makes_show_another_command -- --exact
+    if_fails: A tool on the list opens the way to one that is not
+  - id: FALSIFY-AGT-004
+    rule: An agent that never stops is stopped
+    prediction: five rounds, or two when the tokens are gone, or none; and no tool runs after the last one
+    test: cargo test -p workout-agent --test run an_agent_that_never_stops_is_stopped -- --exact
+    if_fails: A loop spends money without an end
+  - id: FALSIFY-AGT-005
+    rule: The second call names the first one and its sandbox
+    prediction: another sandbox in the second answer is a fault
+    test: cargo test -p workout-agent --test run the_second_call_names_the_first_one_and_its_sandbox -- --exact
+    if_fails: The files of the first call are gone and nobody sees it
+  - id: FALSIFY-AGT-006
+    rule: A replay takes only the requests of its session
+    prediction: another request, or a call too few, is a fault
+    test: cargo test -p workout-agent --test store a_replay_wants_the_same_requests -- --exact
+    if_fails: A stored answer stands behind a question that nobody asked
+  - id: FALSIFY-AGT-007
+    rule: A stripped session has no real id
+    prediction: no planted id or signature is left, at any depth
+    test: cargo test -p workout-agent --test store no_real_id_is_left_at_any_depth -- --exact
+    if_fails: The ids of an account are public
+  - id: FALSIFY-AGT-008
+    rule: The key is not in the list of processes
+    prediction: curl is in the list, the key is not
+    test: cargo test -p workout-agent --test transport the_request_arrives_and_the_key_is_not_in_the_list_of_processes -- --exact
+    if_fails: Every user of the machine can read the key
+qa_gate:
+  id: F-AGT-001
+  name: The client is strict and the loop is bounded
+  description: Each planted fault is refused
+  checks: [FALSIFY-AGT-001, FALSIFY-AGT-002, FALSIFY-AGT-003, FALSIFY-AGT-004, FALSIFY-AGT-005, FALSIFY-AGT-006, FALSIFY-AGT-007, FALSIFY-AGT-008]
+  pass_criteria: All eight falsification tests pass
+  falsification: A planted fault passes

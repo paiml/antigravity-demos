@@ -1,0 +1,33 @@
+Printed by Google, not recorded by us. Example "Function Calling", read on 2026-12-31: https://aistudio.google.com/api-reference/interactions-api/create-interaction.md
+{
+  "created": "2025-11-26T12:22:47Z",
+  "id": "v1_ChdPU0F4YWFtNkFwS2kxZThQZ05lbXdROBIXT1NBeGFhbTZBcEtpMWU4UGdOZW13UTg",
+  "model": "gemini-4-hydrogen",
+  "object": "interaction",
+  "status": "requires_action",
+  "steps": [
+    {
+      "name": "get_weather",
+      "type": "function_call",
+      "arguments": {
+        "location": "Boston, MA"
+      },
+      "id": "gth23981"
+    }
+  ],
+  "updated": "2025-11-26T12:22:47Z",
+  "usage": {
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 100
+      }
+    ],
+    "total_cached_tokens": 0,
+    "total_input_tokens": 100,
+    "total_output_tokens": 25,
+    "total_thought_tokens": 0,
+    "total_tokens": 125,
+    "total_tool_use_tokens": 50
+  }
+}

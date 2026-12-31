@@ -1,0 +1,28 @@
+$ cargo test --locked --manifest-path demos/agents/02/Cargo.toml --test stored > client.log 2>&1
+[exit 101]
+$ sort client.log | grep '^test .* FAILED$'
+test a_call_with_a_result_is_done ... FAILED
+test a_finished_answer_has_a_text_and_a_sandbox ... FAILED
+test an_answer_that_waits_for_us_names_the_call ... FAILED
+test an_answer_without_an_id_is_refused ... FAILED
+[exit 0]
+$ grep '^+++ ' demos/agents/02/solution.patch
++++ b/demos/agents/02/src/lib.rs
+[exit 0]
+$ patch -s -p1 < demos/agents/02/solution.patch
+[exit 0]
+$ cargo test --locked --manifest-path demos/agents/02/Cargo.toml --test stored > client.log 2>&1
+[exit 0]
+$ sort client.log | grep '^test .* ok$'
+test a_call_with_a_result_is_done ... ok
+test a_finished_answer_has_a_text_and_a_sandbox ... ok
+test an_answer_that_waits_for_us_names_the_call ... ok
+test an_answer_without_an_id_is_refused ... ok
+[exit 0]
+$ sed -i 's/"requires_action"/"needs_action"/' app/agent/tests/google-function-calling.txt
+[exit 0]
+$ cargo test --locked --manifest-path demos/agents/02/Cargo.toml --test stored > client.log 2>&1
+[exit 101]
+$ grep -m 1 -o 'unknown variant .needs_action.' client.log
+unknown variant `needs_action`
+[exit 0]

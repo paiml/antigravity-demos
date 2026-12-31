@@ -161,6 +161,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "workout-agent"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "workout",
+]
+
+[[package]]
 name = "workout-core"
 version = "0.1.0"
 

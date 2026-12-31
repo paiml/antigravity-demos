@@ -1,0 +1,9 @@
+#!/bin/sh
+# The real curl, but over http: the small server in the tests has no certificate.
+# It does so only when the settings allow https and nothing else.
+settings=$(cat)
+case $settings in
+*'proto = "=https"'*) ;;
+*) echo "no proto" >&2; exit 9 ;;
+esac
+printf '%s\n' "$settings" | sed -e 's|^url = "https:|url = "http:|' -e '/^proto = /d' | curl "$@"

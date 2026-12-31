@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["legacy", "app/cli", "app/core", "app/mcp", "checks"]
+members = ["legacy", "app/agent", "app/cli", "app/core", "app/mcp", "checks"]
 
 [workspace.package]
 version = "0.1.0"
