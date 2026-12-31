@@ -7,7 +7,7 @@ week 2026-03-09 to 2026-03-15
   2026-03-13  deadlift  3x5  110 kg
 3 sessions, 5552.5 kg moved
 [exit 0]
-$ $CHECK talks made-up-ids.txt
+$ $CHECK talks made-up-ids.txt 4
 ok 4 starts, 2 conversations (made up, not from a session)
 [exit 0]
 $ grep -F -f made-up-ids.txt made-up-list.txt
@@ -16,19 +16,27 @@ made-up0-0000-0000-0000-000000000002  1.0 MB  2026-01-01 10:02  idle    Made up:
 [exit 0]
 $ sed '2s/1$/3/' made-up-ids.txt > wrong.tmp
 [exit 0]
-$ $CHECK talks wrong.tmp
+$ $CHECK talks wrong.tmp 4
 RED the continued conversation is not the first one
+[exit 1]
+$ sed '4d' made-up-ids.txt > three.tmp
+[exit 0]
+$ $CHECK talks three.tmp 4
+RED 3 ids, not 4
 [exit 1]
 $ sed '3s/.*//' made-up-ids.txt > empty.tmp
 [exit 0]
-$ $CHECK talks empty.tmp
+$ $CHECK talks empty.tmp 4
 RED line 3: not an id
 [exit 1]
 $ echo '3 sessions, 5000 kg' > goal.tmp
 [exit 0]
-$ diff goal.tmp right-goal.txt
-1c1
-< 3 sessions, 5000 kg
----
-> 3 sessions, 6000 kg
+$ $CHECK last goal.tmp right-goal.txt
+RED last line: 3 sessions, 5000 kg
+    not: 3 sessions, 6000 kg
 [exit 1]
+$ echo '3 sessions, 6000 kg' > goal.tmp
+[exit 0]
+$ $CHECK last goal.tmp right-goal.txt
+ok last line: 3 sessions, 6000 kg
+[exit 0]

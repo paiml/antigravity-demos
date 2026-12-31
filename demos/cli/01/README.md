@@ -13,14 +13,16 @@ agy conversations list --sort age --limit 0 | grep -F -f ids.txt
 ```
 
 `--sort age` puts the oldest first, so a small `--limit` can miss the newest. An empty line in
-`ids.txt` would let every line through; the check is red on it, so it runs before the list.
+`ids.txt` would let every line through; the check is red on it, so it runs before the list. `grep` looks
+at the whole line, so a title that holds one of these ids would come through, too.
 
 `prompts.txt` has the four prompts. Each start gets `--settings ./session-settings.json`: default
 mode, no rule.
 
 ## Which half proves what
 
-- **The check**: the first, the continued and the resumed conversation have one id, the new one has
-  another; and the goal in the file is the one that was given. Every other case is red.
+- **The check**, `check talks ids.txt 4`, or with 3 before the last start: the first, the
+  continued and the resumed conversation have one id, the new one has another; and the goal in the file is the one that was given. Every other case is red,
+  also a start that is missing.
 - **The session** has not been run yet. The files named `made-up` are made up and only show that the
   check works.

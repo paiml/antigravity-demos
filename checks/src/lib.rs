@@ -21,7 +21,7 @@ use std::path::Path;
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
     | hook <folder> <command> | try <settings> <command> \
     | session <record> <call>... | ended <answer> | answer <answer> <right> \
-    | last <answer> <right> | talks <ids> \
+    | last <answer> <right> | talks <ids> <starts> \
     | rows <answer> <diary>";
 
 /// A check of the whole repository.
@@ -52,7 +52,7 @@ fn print_mode(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
         ["ended", file] => answer::ended(root, file),
         ["last", file, right] => answer::last(root, file, right),
-        ["talks", ids] => talks::check(root, ids),
+        ["talks", ids, starts] => talks::check(root, ids, starts),
         _ => form(root, args),
     }
 }

@@ -27,7 +27,7 @@ timeout_s = 60
 [[step]]
 id = "one-conversation"
 kind = "run"
-type = '''$CHECK talks made-up-ids.txt'''
+type = '''$CHECK talks made-up-ids.txt 4'''
 exit = 0
 timeout_s = 60
 
@@ -48,7 +48,21 @@ timeout_s = 60
 [[step]]
 id = "a-new-conversation-is-red"
 kind = "run"
-type = '''$CHECK talks wrong.tmp'''
+type = '''$CHECK talks wrong.tmp 4'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-a-start-that-is-missing"
+kind = "run"
+type = '''sed '4d' made-up-ids.txt > three.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-missing-start-is-red"
+kind = "run"
+type = '''$CHECK talks three.tmp 4'''
 exit = 1
 timeout_s = 60
 
@@ -62,7 +76,7 @@ timeout_s = 60
 [[step]]
 id = "an-empty-line-is-red"
 kind = "run"
-type = '''$CHECK talks empty.tmp'''
+type = '''$CHECK talks empty.tmp 4'''
 exit = 1
 timeout_s = 60
 
@@ -76,6 +90,20 @@ timeout_s = 60
 [[step]]
 id = "another-goal-is-red"
 kind = "run"
-type = '''diff goal.tmp right-goal.txt'''
+type = '''$CHECK last goal.tmp right-goal.txt'''
 exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-the-right-goal"
+kind = "run"
+type = '''echo '3 sessions, 6000 kg' > goal.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-right-goal-passes"
+kind = "run"
+type = '''$CHECK last goal.tmp right-goal.txt'''
+exit = 0
 timeout_s = 60
