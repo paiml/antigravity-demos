@@ -62,17 +62,21 @@ impl Names {
     }
 }
 
-/// What the id in this field names. Nothing when it is no id.
+/// The fields with an id, and what it names. An `id` names what it stands in.
+const IDS: [(&str, &str); 4] = [
+    ("call_id", "call"),
+    ("environment", "environment"),
+    ("environment_id", "environment"),
+    ("previous_interaction_id", "interaction"),
+];
+
+/// What the id in this field names. Nothing when it is no id, such as the environment `remote`.
 fn kind(key: &str, value: &Value, here: Option<&'static str>) -> Option<&'static str> {
-    let kind = match key {
-        "id" => here,
-        "call_id" => Some("call"),
-        "previous_interaction_id" => Some("interaction"),
-        "environment_id" => Some("environment"),
-        "environment" if value != "remote" => Some("environment"),
-        _ => None,
-    };
-    here.and(kind)
+    if key == "id" {
+        return here;
+    }
+    let mut ids = IDS.iter().filter(|_| value != "remote");
+    here.and(ids.find(|(name, _)| *name == key).map(|(_, kind)| *kind))
 }
 
 /// What a field `id` names one level deeper, behind `key`.
