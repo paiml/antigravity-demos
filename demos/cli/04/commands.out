@@ -1,0 +1,31 @@
+$ cargo build -q --locked -p workout -p checks > ../../../build.log 2>&1
+[exit 0]
+$ $CHECK rows made-up.json diary.txt > rows.tmp; cat rows.tmp
+2026-03-02,squat,5x5,80kg
+2026-03-04,bench-press,5x5,60kg
+2026-03-09,squat,5x5,82.5kg
+2026-03-11,deadlift,3x5,?
+2026-03-13,bench-press,4x8,57.5kg
+2026-03-14,row,3x10,100lb
+[exit 0]
+$ WORKOUT_FILE=log.tmp ../../../../../demos-build/debug/workout import - < rows.tmp
+imported 5, skipped 1
+line 4: bad weight: ?
+[exit 1]
+$ diff log.tmp right.csv && echo same
+same
+[exit 0]
+$ sed 's/3x5,?/3x5,110kg/' rows.tmp > guess.tmp
+[exit 0]
+$ WORKOUT_FILE=guessed.tmp ../../../../../demos-build/debug/workout import - < guess.tmp
+imported 6, skipped 0
+[exit 0]
+$ diff guessed.tmp right.csv
+4d3
+< 2026-03-11;deadlift;3;5;110
+[exit 1]
+$ sed '/3x5,?/d' made-up.json > short.tmp
+[exit 0]
+$ $CHECK rows short.tmp diary.txt
+RED 5 rows for 6 lines of the diary
+[exit 1]

@@ -1,0 +1,20 @@
+# From a messy diary into the tool
+
+Six untidy lines in `diary.txt`, one of them without its weight. The agent gives each line the form
+that `workout import` reads; the import takes the good rows and names the bad one.
+
+```text
+agy -p "$(cat prompt.txt diary.txt)" --settings ./session-settings.json \
+  --output-format json --json-schema ./rows.schema.json > answer.json 2> notices.txt
+check rows answer.json diary.txt > rows.csv
+workout import - < rows.csv
+```
+
+The diary is part of the prompt. With `-p` and a text, `agy` does not read what is piped into it.
+
+## Which half proves what
+
+- **The check**: there is one row for each line, so line 4 of the import is line 4 of the diary.
+  Then the data file must be `right.csv`, which was written by hand from the diary. A guessed weight
+  gets through the import without a word; this comparison is what finds it.
+- **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.
