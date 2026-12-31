@@ -1,0 +1,101 @@
+//! The program itself, on Google's printed answers and a made-up session. It never reaches the
+//! network: a live run stops here before its first call.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Run the program in `dir`, with a made-up key or none. Gives its exit code and what it printed.
+fn run(dir: &Path, words: &[&str], key: &str) -> (Option<i32>, String) {
+    let mut program = Command::new(env!("CARGO_BIN_EXE_workout-agent"));
+    program
+        .args(words)
+        .current_dir(dir)
+        .env("GEMINI_API_KEY", key);
+    let done = program
+        .env("WORKOUT_FILE", "log.csv")
+        .output()
+        .expect("program");
+    let text = [done.stdout, done.stderr].concat();
+    (done.status.code(), String::from_utf8(text).expect("text"))
+}
+
+/// A folder with Google's two answers and, in `talk`, a made-up session of one call.
+fn place(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("command-{name}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("talk")).expect("folder");
+    let write = |name: &str, text: &str| fs::write(dir.join(name), text).expect("file");
+    let done = include_str!("google-antigravity-agent.txt");
+    let done = done.split_once('\n').expect("two parts").1;
+    let asks = include_str!("google-function-calling.txt");
+    let asks = asks.split_once('\n').expect("two parts").1;
+    let more = r#""steps": [{"type": "function_result", "call_id": "a"}, {"type": "thought"},"#;
+    write("done.json", done);
+    write("asks.json", &asks.replace("\"steps\": [", more));
+    write("request.json", "{\"input\": \"made up\"}");
+    write("talk/1-request.json", "{\"input\": \"made up\"}");
+    write("talk/1-answer.json", done);
+    dir
+}
+
+#[test]
+fn an_answer_is_shown_field_by_field() {
+    let dir = place("read");
+    let (code, text) = run(&dir, &["read", "done.json"], "");
+    assert_eq!(code, Some(0), "{text}");
+    for line in [
+        "status       Completed\n",
+        "environment  env_abc123\n",
+        "step         model_output: I've summarized the top 5",
+        "tokens       50 in, 0 of them cached, 500 out, 200 thinking, 750 in all\n",
+    ] {
+        assert!(text.contains(line), "{text}");
+    }
+    let (_, text) = run(&dir, &["read", "asks.json"], "");
+    let steps = "environment  none\nstep         function_result\nstep         thought\n\
+                 step         function_call: get_weather\n";
+    assert!(text.contains(steps), "{text}");
+    assert_eq!(run(&dir, &["read", "none.json"], "").0, Some(1));
+}
+
+#[test]
+fn a_stored_talk_runs_again() {
+    let dir = place("replay");
+    let words = ["replay", "request.json", "talk"];
+    let (code, text) = run(&dir, &words, "");
+    assert_eq!(code, Some(0), "{text}");
+    assert!(
+        text.starts_with("round 1: Completed, 750 tokens\n  says I've"),
+        "{text}"
+    );
+    let then = [&words[..], &["--then", "more"]].concat();
+    let (code, text) = run(&dir, &then, "");
+    assert!(
+        code == Some(1) && text.contains("2-request.json: "),
+        "{text}"
+    );
+    let (_, text) = run(&dir, &["strip", "talk", "clean"], "");
+    assert!(
+        text.ends_with("1-answer.json: 0 fields taken out \n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_live_run_needs_a_key_a_new_folder_and_a_request() {
+    let dir = place("live");
+    let live = |request, to, key| run(&dir, &["live", request, to], key).1;
+    let text = live("request.json", "new", "");
+    assert_eq!(text, "RED GEMINI_API_KEY is empty or not a key\n");
+    assert!(live("request.json", "talk", "made-up").starts_with("RED talk: "));
+    assert!(live("none.json", "new", "made-up").starts_with("RED none.json: "));
+    for words in [
+        &[][..],
+        &["read"],
+        &["replay", "request.json", "talk", "--than", "a"],
+    ] {
+        let (code, text) = run(&dir, words, "");
+        assert!(code == Some(1) && text.starts_with("RED usage:"), "{text}");
+    }
+}
