@@ -1,0 +1,5 @@
+$ cargo test --locked --test total > step.tmp 2>&1; echo "exit $?"; grep -E "^test (result|.*FAILED)" step.tmp | sed 's/; finished in .*//'
+exit 101
+test pounds_are_not_kilograms ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+[exit 0]
