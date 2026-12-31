@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "workout": { "command": "workout", "args": ["mcp"], "disabledTools": ["purge"] }
+  }
+}
