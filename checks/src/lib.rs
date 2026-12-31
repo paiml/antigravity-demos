@@ -10,6 +10,7 @@ pub mod hygiene;
 pub mod map;
 pub mod plan;
 pub mod record;
+pub mod schema;
 pub mod session;
 pub mod settings;
 pub mod shell;
@@ -22,7 +23,7 @@ const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <sourc
     | hook <folder> <command> | try <settings> <command> \
     | session <record> <call>... | ended <answer> | answer <answer> <right> \
     | last <answer> <right> | talks <ids> <starts> \
-    | rows <answer> <diary>";
+    | rows <answer> <diary> | schema <schema> <right>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -62,6 +63,7 @@ fn form(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
         ["answer", file, right] => answer::check(root, file, right),
         ["rows", file, diary] => answer::rows(root, file, diary),
+        ["schema", file, right] => schema::check(root, file, right),
         _ => Err(USAGE.to_string()),
     }
 }
