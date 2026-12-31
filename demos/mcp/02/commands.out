@@ -1,5 +1,7 @@
-$ cargo build -q --locked --manifest-path demos/mcp/02/Cargo.toml > build.log 2>&1
-[exit 0]
-$ ../../demos-build/debug/plates < demos/mcp/02/ask.jsonl | grep -o '"tools":\[\]'
-"tools":[]
+$ cargo test --locked --manifest-path demos/mcp/02/Cargo.toml --test server > server.log 2>&1
+[exit 101]
+$ sort server.log | grep '^test .* FAILED$'
+test a_wrong_weight_is_told_what_to_send ... FAILED
+test it_says_which_plates_go_on_each_side ... FAILED
+test the_tool_is_in_the_list ... FAILED
 [exit 0]
