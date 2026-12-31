@@ -1,0 +1,23 @@
+$ cargo build -q --locked -p workout-mcp -p checks > build.log 2>&1
+[exit 0]
+$ ../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*'
+"readOnlyHint":true
+"name":"to_kilos"
+[exit 0]
+$ ../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"text":"[^"]*"'
+"text":"225 lb are 102.06 kg"
+"text":"bad weight: heavy: send a number above 0 and below 1000"
+[exit 0]
+$ $CHECK tool demos/mcp/01/session-settings.json demos/mcp/01/example.json units/to_kilos
+servers: on
+rules: none for this
+a person is asked first
+[exit 0]
+$ cd demos/mcp/01 && sed 's|"agentMode": "",|"agentMode": "", "permissions": { "allow": ["mcp(units/to_kilos)"] },|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos
+servers: on
+rules: allow, by mcp(units/to_kilos)
+runs without a question
+[exit 0]
+$ cd demos/mcp/01 && sed 's|"agentMode": ""|"agentMode": "auto"|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos
+RED unknown variant `auto`, expected `` or `accept-edits` at line 2 column 21
+[exit 1]
