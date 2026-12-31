@@ -9,7 +9,7 @@ pub struct Record {
     pub version: String,
     pub model: String,
     pub date: String,
-    /// The mode that the screen showed.
+    /// The mode, by its name in the documents. For the default one, 1.6.7 shows `request review`.
     pub mode: String,
     /// How `agy` was started, and the settings file, beside the record.
     pub command: String,

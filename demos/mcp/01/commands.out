@@ -21,3 +21,19 @@ runs without a question
 $ cd demos/mcp/01 && sed 's|"agentMode": ""|"agentMode": "auto"|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos
 RED unknown variant `auto`, expected `` or `accept-edits` at line 2 column 21
 [exit 1]
+$ $CHECK tool demos/mcp/01/session-settings.json demos/mcp/01/written.json units/to_kilos
+servers: on
+rules: none for this
+a person is asked first
+[exit 0]
+$ grep -x 'units  *stdio  *enabled  *units' demos/mcp/01/list.txt
+units  stdio  enabled  units
+[exit 0]
+$ $CHECK session demos/mcp/01/session.toml read_file:ran:mcp/units/to_kilos.json mcp:ran:units/to_kilos
+ok 2 calls, 1 asked
+[exit 0]
+$ sed 's/^asked = true/asked = false/' demos/mcp/01/session.toml > demos/mcp/01/wrong.toml
+[exit 0]
+$ $CHECK session demos/mcp/01/wrong.toml mcp:ran:units/to_kilos
+RED asked: false, by the documents: true: units/to_kilos
+[exit 1]

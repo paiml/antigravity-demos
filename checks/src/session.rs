@@ -117,10 +117,30 @@ fn asks_to_run(said: &Said, free: bool) -> bool {
     }
 }
 
+/// The tool, `server/tool`, if this call reads the description that `agy` keeps of it. `agy` asks
+/// nobody for that, though the file lies outside the folder. This is from real sessions, 1.6.7, and
+/// not from the documents.
+fn own(call: &Call) -> Option<&str> {
+    let file = call.target.strip_prefix("~/.gemini/antigravity-cli/mcp/");
+    let tool = file?.strip_suffix(".json")?;
+    (call.tool == Tool::ReadFile && settings::tool_of(tool).is_ok()).then_some(tool)
+}
+
+/// Whether the server of a description that was read is in the list. The tool itself can be off.
+fn listed(call: &Call, servers: Option<&Servers>) -> Result<(), String> {
+    let Some((server, _)) = own(call).and_then(|tool| tool.split_once('/')) else {
+        return Ok(());
+    };
+    let there = servers.is_some_and(|s| s.mcp_servers.contains_key(server));
+    let not = || format!("no server {server} in the list: {}", call.target);
+    there.then_some(()).ok_or_else(not)
+}
+
 /// Whether a person is asked before a file is read or written.
 fn asks_to_touch(call: &Call, settings: &Settings) -> bool {
     let writes = call.tool != Tool::ReadFile;
-    outside(&call.target) || (writes && settings.agent_mode == Mode::Default)
+    (outside(&call.target) && own(call).is_none())
+        || (writes && settings.agent_mode == Mode::Default)
 }
 
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
@@ -349,6 +369,7 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     for call in &record.calls {
         is_clear(call, &settings)?;
         offered(call, servers.as_ref())?;
+        listed(call, servers.as_ref())?;
         fits(call, &record, &settings, sandbox)?;
         hook_agrees(call, &record, folder)?;
     }

@@ -65,3 +65,38 @@ kind = "run"
 type = '''cd demos/mcp/04 && sed 's/"purge"\]/"purges"]/' purge-off.json > wrong.json && ../../../../../demos-build/debug/check tool session-settings.json wrong.json workout/purge'''
 exit = 0
 timeout_s = 60
+
+[[step]]
+id = "the-record-with-both"
+kind = "run"
+type = '''$CHECK session demos/mcp/04/session-ask.toml mcp:ran:workout/show mcp:person:workout/purge 'no mcp:ran:workout/purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-record-with-purge-off"
+kind = "run"
+type = '''$CHECK session demos/mcp/04/session-off.toml 'run_command:person:ls -la /work/home/.gemini/antigravity-cli/mcp/workout /work/antigravity-demos/demos/mcp/04' 'no mcp::workout/purge''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "data-after-both"
+kind = "run"
+type = '''cmp demos/mcp/04/log.csv demos/mcp/04/after.csv'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-purge-that-ran"
+kind = "run"
+type = '''sed 's/"person"$/"ran"/' demos/mcp/04/session-ask.toml > demos/mcp/04/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-purge-that-ran-is-red"
+kind = "run"
+type = '''$CHECK session demos/mcp/04/wrong.toml 'no mcp:ran:workout/purge''''
+exit = 1
+timeout_s = 60

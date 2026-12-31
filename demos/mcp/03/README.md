@@ -30,5 +30,14 @@ no rule: there the agent must ask. Sources: Google's pages on permissions and se
 
 - **The check** (`steps.toml`): what the server offers, says and refuses, and that `show` gives the
   text of the command line. By our reading of the documents these settings ask for `show`.
-- **The session**: that `agy` starts the server, asks, and gets the history.
-  **No session is recorded yet.** It adds `session.toml` and `after.csv`, and two steps.
+- **The session** (`session.toml`, 31 December 2026, `agy` 1.6.7): `agy` started the server, asked,
+  and got the history. `after.csv` is the log after it, and nothing changed.
+
+## Open `/mcp` before the first prompt
+
+We did so in the sessions that are recorded here and in demo 04. In two other starts we did not,
+and there the agent did not have `show`. That is what we saw in 1.6.7, in a few starts. It is not
+from the documents.
+
+`agy` starts the server in the folder where you start `agy`. A `command` with a relative path is
+read from there too, and not from `.agents/`.

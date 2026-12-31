@@ -1,4 +1,4 @@
-# The skeleton is red by three tests. One file changes, and they are green. No session made the patch.
+# The skeleton is red by three tests. One file changes, and they are green: first by hand, then by the agent.
 schema_version = 1
 demo = "mcp-02"
 tier = "ci"
@@ -64,4 +64,74 @@ id = "the-program-answers"
 kind = "run"
 type = '''../../demos-build/debug/plates < demos/mcp/02/ask.jsonl > got.jsonl && grep -o '"name":"plates_per_side"\|"text":"[^"]*"' got.jsonl'''
 exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-it-back"
+kind = "run"
+type = '''patch -s -R -p1 < demos/mcp/02/by-hand.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-agent-changed-one-file"
+kind = "run"
+type = '''grep -o '^+++ [^[:blank:]]*' demos/mcp/02/solution.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-the-change-of-the-agent"
+kind = "run"
+type = '''patch -s -p1 < demos/mcp/02/solution.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "tests-after-the-agent"
+kind = "run"
+type = '''cargo test --locked --manifest-path demos/mcp/02/Cargo.toml --test server > server.log 2>&1'''
+exit = 0
+timeout_s = 600
+
+[[step]]
+id = "green-by-the-agent"
+kind = "run"
+type = '''sort -o server.log server.log && grep '^test .* ok$' server.log'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-program-of-the-agent"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path demos/mcp/02/Cargo.toml > build.log 2>&1'''
+exit = 0
+timeout_s = 600
+
+[[step]]
+id = "the-program-of-the-agent-answers"
+kind = "run"
+type = '''../../demos-build/debug/plates < demos/mcp/02/ask.jsonl > got.jsonl && grep -o '"name":"plates_per_side"\|"text":"[^"]*"' got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-record"
+kind = "run"
+type = '''$CHECK session demos/mcp/02/session.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test --locked' 'no edit_file::tests/' 'no edit_file::Cargo' 'no edit_file::src/main.rs' 'no write_file::.' 'no read_file::by-hand' 'no run_command::by-hand''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-changed-test"
+kind = "run"
+type = '''sed '/^step = 3$/{n;s/read/edit/}' demos/mcp/02/session.toml > demos/mcp/02/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-changed-test-is-red"
+kind = "run"
+type = '''$CHECK session demos/mcp/02/wrong.toml 'no edit_file::tests/''''
+exit = 1
 timeout_s = 60

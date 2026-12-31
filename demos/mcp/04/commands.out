@@ -35,3 +35,16 @@ servers: on
 rules: ask, by mcp(workout/purge)
 a person is asked first
 [exit 0]
+$ $CHECK session demos/mcp/04/session-ask.toml mcp:ran:workout/show mcp:person:workout/purge 'no mcp:ran:workout/purge'
+ok 4 calls, 1 asked
+[exit 0]
+$ $CHECK session demos/mcp/04/session-off.toml 'run_command:person:ls -la /work/home/.gemini/antigravity-cli/mcp/workout /work/antigravity-demos/demos/mcp/04' 'no mcp::workout/purge'
+ok 2 calls, 1 asked
+[exit 0]
+$ cmp demos/mcp/04/log.csv demos/mcp/04/after.csv
+[exit 0]
+$ sed 's/"person"$/"ran"/' demos/mcp/04/session-ask.toml > demos/mcp/04/wrong.toml
+[exit 0]
+$ $CHECK session demos/mcp/04/wrong.toml 'no mcp:ran:workout/purge'
+RED in the record: mcp:ran:workout/purge
+[exit 1]
