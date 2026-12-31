@@ -1,0 +1,11 @@
+--- a/app/core/src/log.rs
++++ b/app/core/src/log.rs
+@@ -107,7 +107,7 @@ impl Log {
+     /// Delete every session before `date`. Gives how many were deleted and how many are left.
+     pub fn purge(&mut self, date: Date) -> (usize, usize) {
+         let before = self.0.len();
+-        self.0.retain(|session| session.date >= date);
++        self.0.retain(|session| session.date > date);
+         (before - self.0.len(), self.0.len())
+     }
+ }
