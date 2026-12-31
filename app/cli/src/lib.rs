@@ -1,6 +1,7 @@
 //! The commands: read the words and the data file, ask `workout-core`, print the answer.
 
 pub mod args;
+mod mcp;
 mod print;
 
 use args::Args;
@@ -17,6 +18,7 @@ usage:
   workout best [--json]
   workout import <file.csv or ->
   workout purge --before <date>
+  workout mcp
 ";
 
 /// Why a command did not work. Code 1 is a problem with the data, code 2 with the command line.
@@ -54,6 +56,7 @@ const COMMANDS: &[(&str, Command)] = &[
     ("best", best),
     ("import", import),
     ("purge", purge),
+    ("mcp", mcp),
 ];
 
 /// Run one command on the data file. Gives the text to print.
@@ -121,9 +124,14 @@ fn log(words: &[String], file: &str) -> Answer {
 
 fn show(words: &[String], file: &str) -> Answer {
     let args = Args::read(words, &["name", "--json"])?;
-    let name = exercise(args.name()).map_err(Fault::usage)?;
+    history(args.name(), args.has("--json"), file)
+}
+
+/// The sessions of one exercise. The command line and the server for agents both ask here.
+fn history(name: &str, as_json: bool, file: &str) -> Answer {
+    let name = exercise(name).map_err(Fault::usage)?;
     let log = load(file)?;
-    let print = if args.has("--json") {
+    let print = if as_json {
         print::history_json
     } else {
         print::history
@@ -189,4 +197,13 @@ fn purge(words: &[String], file: &str) -> Answer {
     let (purged, kept) = log.purge(date);
     save(&log, file)?;
     Ok(format!("purged {purged}, kept {kept}\n"))
+}
+
+/// Serve an agent until its input ends. Every answer is printed by the server itself.
+fn mcp(words: &[String], file: &str) -> Answer {
+    Args::read(words, &[])?;
+    let (input, output) = (std::io::stdin().lock(), std::io::stdout());
+    let served = mcp::server(file).serve(input, output);
+    served.map_err(|e| Fault::data(e.to_string()))?;
+    Ok(String::new())
 }
