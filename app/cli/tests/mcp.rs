@@ -65,7 +65,7 @@ fn call(dir: &Path, tool: &str, arguments: &Value) -> (bool, String) {
 }
 
 #[test]
-fn it_offers_show_and_no_more() {
+fn it_offers_show_and_purge_and_no_more() {
     let result = ask(&folder("list"), "tools/list", json!({}));
     let tools = result["tools"].as_array().expect("a list");
     let each = |t: &Value| {
@@ -75,7 +75,10 @@ fn it_offers_show_and_no_more() {
         )
     };
     let names: Vec<_> = tools.iter().map(each).collect();
-    assert_eq!(names, [(json!("show"), json!(false))]);
+    assert_eq!(
+        names,
+        [(json!("show"), json!(false)), (json!("purge"), json!(true))]
+    );
 }
 
 #[test]
@@ -91,9 +94,35 @@ fn show_says_what_the_command_line_says() {
 }
 
 #[test]
+fn purge_deletes_what_is_older() {
+    let dir = folder("purge");
+    let said = call(&dir, "purge", &json!({"before": "2026-03-05"}));
+    assert_eq!(said, (false, "purged 2, kept 1\n".to_string()));
+    let log = fs::read_to_string(dir.join("workouts.csv")).expect("log");
+    assert_eq!(log, "2026-03-05;squat;5;5;82.5\n");
+}
+
+#[test]
 fn a_wrong_call_changes_nothing_and_says_what_to_send() {
     let dir = folder("wrong");
+    let send = "send exactly {\"before\":\"2026-03-05\"}";
     for (tool, arguments, says) in [
+        ("purge", json!({}), send),
+        (
+            "purge",
+            json!({"before": ["2026-03-05", "2026-03-09"]}),
+            send,
+        ),
+        (
+            "purge",
+            json!({"before": "2026-03-05", "file": "other.csv"}),
+            send,
+        ),
+        (
+            "purge",
+            json!({"before": "other.csv"}),
+            "bad date: other.csv: write a date like 2026-03-05",
+        ),
         (
             "show",
             json!({"exercise": "Squat"}),

@@ -1,7 +1,7 @@
-//! A command for an agent, over the Model Context Protocol. The rules and the texts are
+//! Two of the commands for an agent, over the Model Context Protocol. The rules and the texts are
 //! those of the command line. The agent never names a file: the data file is set at the start.
 
-use crate::{Answer, Fault, history};
+use crate::{Answer, Fault, history, purge_before};
 use serde_json::json;
 use std::path::Path;
 use workout_mcp::{Server, Tool, one};
@@ -36,8 +36,26 @@ fn show(file: String) -> Tool {
     }
 }
 
+fn purge(file: String) -> Tool {
+    Tool {
+        name: "purge",
+        description: "Delete every session of every exercise before one date, for good. The day \
+            itself is kept. Only when the person asked to delete and named the date.",
+        input: (
+            "before",
+            json!({"type": "string", "description": "One date, as in 2026-03-05"}),
+        ),
+        deletes: true,
+        call: Box::new(move |sent| {
+            let date = one(sent, "before", "2026-03-05")?;
+            let hint = "write a date like 2026-03-05";
+            on(&file, hint, |file| purge_before(date, file))
+        }),
+    }
+}
+
 /// The server for this data file.
 pub fn server(file: &str) -> Server {
-    let tools = vec![show(file.to_string())];
+    let tools = vec![show(file.to_string()), purge(file.to_string())];
     Server::new("workout", env!("CARGO_PKG_VERSION"), tools)
 }

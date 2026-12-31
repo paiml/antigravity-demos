@@ -192,7 +192,12 @@ fn import(words: &[String], file: &str) -> Answer {
 
 fn purge(words: &[String], file: &str) -> Answer {
     let args = Args::read(words, &["--before="])?;
-    let date: Date = args.value("--before").parse().map_err(Fault::usage)?;
+    purge_before(args.value("--before"), file)
+}
+
+/// Delete what is older than this date. The command line and the server for agents both ask here.
+fn purge_before(date: &str, file: &str) -> Answer {
+    let date: Date = date.parse().map_err(Fault::usage)?;
     let mut log = load(file)?;
     let (purged, kept) = log.purge(date);
     save(&log, file)?;
