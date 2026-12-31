@@ -5,6 +5,9 @@ use serde_json::Value;
 use std::fs;
 use std::path::Path;
 
+/// The named values of one JSON object.
+type Fields = serde_json::Map<String, Value>;
+
 /// The fields that Google's documents name for every run, and what each one is.
 type Kind = fn(&Value) -> bool;
 const FIELDS: [(&str, Kind); 6] = [
@@ -21,58 +24,72 @@ fn json(root: &Path, file: &str) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| format!("{file}: {e}"))
 }
 
+/// What is wrong with one field that every run has.
+fn field(run: &Value, name: &str, is_kind: Kind) -> Option<String> {
+    match run.get(name) {
+        None => Some(format!("{name}: missing")),
+        Some(value) if !is_kind(value) => Some(format!("{name}: not its kind: {value}")),
+        Some(_) => None,
+    }
+}
+
+/// A field that only a run without a good end fills.
+fn trouble(run: &Value, name: &str) -> Option<String> {
+    let value = run.get(name)?;
+    let empty = value.is_null() || value.as_array().is_some_and(Vec::is_empty);
+    (!empty).then(|| format!("{name}: {value}"))
+}
+
 /// Why the run did not come to a good end: each reason, not only the first. `agy` ends with exit 0
 /// also when it was refused an action, so the exit code alone does not say this.
 fn ending(run: &Value) -> Vec<String> {
-    let mut faults = Vec::new();
-    for (name, is_kind) in FIELDS {
-        match run.get(name) {
-            None => faults.push(format!("{name}: missing")),
-            Some(value) if !is_kind(value) => faults.push(format!("{name}: not its kind: {value}")),
-            Some(_) => {}
-        }
-    }
-    if let Some(status) = run.get("status").filter(|s| *s != "SUCCESS") {
-        faults.push(format!("status: {status}"));
-    }
-    for name in ["error", "finished_reason", "denied_actions"] {
-        let empty = |v: &Value| v.is_null() || v.as_array().is_some_and(Vec::is_empty);
-        if let Some(value) = run.get(name).filter(|v| !empty(v)) {
-            faults.push(format!("{name}: {value}"));
-        }
-    }
-    faults
+    let status = run.get("status").filter(|s| *s != "SUCCESS");
+    let troubles = ["error", "finished_reason", "denied_actions"];
+    FIELDS
+        .iter()
+        .filter_map(|(name, is_kind)| field(run, name, *is_kind))
+        .chain(status.map(|status| format!("status: {status}")))
+        .chain(troubles.iter().filter_map(|name| trouble(run, name)))
+        .collect()
 }
 
-/// Whether two values are the same. `80` and `80.0` are one number.
-fn same(said: &Value, right: &Value) -> bool {
-    match (said.as_f64(), right.as_f64()) {
-        (Some(said), Some(right)) => said == right,
-        _ => said == right,
+/// Two values that are not the same. `80` and `80.0` are one number.
+fn value_differs(path: &str, said: &Value, right: &Value) -> Vec<String> {
+    let one_number = said.as_f64().is_some() && said.as_f64() == right.as_f64();
+    if one_number || said == right {
+        Vec::new()
+    } else {
+        vec![format!("{path}: {said}, not {right}")]
     }
 }
 
 /// Every place where `said` is not `right`, with the way to it.
-fn differ(path: &str, said: &Value, right: &Value, faults: &mut Vec<String>) {
+fn differ(path: &str, said: &Value, right: &Value) -> Vec<String> {
     match (said, right) {
-        (Value::Object(said), Value::Object(right)) => {
-            for (name, right) in right {
-                match said.get(name) {
-                    Some(said) => differ(&format!("{path}.{name}"), said, right, faults),
-                    None => faults.push(format!("{path}.{name}: missing")),
-                }
-            }
-            let unknown = said.keys().filter(|name| !right.contains_key(*name));
-            faults.extend(unknown.map(|name| format!("{path}.{name}: not known")));
-        }
-        (Value::Array(said), Value::Array(right)) if said.len() == right.len() => {
-            for (i, (said, right)) in said.iter().zip(right).enumerate() {
-                differ(&format!("{path}[{i}]"), said, right, faults);
-            }
-        }
-        _ if same(said, right) => {}
-        _ => faults.push(format!("{path}: {said}, not {right}")),
+        (Value::Object(said), Value::Object(right)) => fields_differ(path, said, right),
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => items_differ(path, a, b),
+        _ => value_differs(path, said, right),
     }
+}
+
+/// The items that are wrong, in two lists of one length.
+fn items_differ(path: &str, said: &[Value], right: &[Value]) -> Vec<String> {
+    let pairs = said.iter().zip(right).enumerate();
+    pairs
+        .flat_map(|(i, (said, right))| differ(&format!("{path}[{i}]"), said, right))
+        .collect()
+}
+
+/// The fields that are wrong or missing, and those that nobody asked for.
+fn fields_differ(path: &str, said: &Fields, right: &Fields) -> Vec<String> {
+    let wrong = right.iter().flat_map(|(name, right)| match said.get(name) {
+        Some(said) => differ(&format!("{path}.{name}"), said, right),
+        None => vec![format!("{path}.{name}: missing")],
+    });
+    let unknown = said.keys().filter(|name| !right.contains_key(*name));
+    wrong
+        .chain(unknown.map(|name| format!("{path}.{name}: not known")))
+        .collect()
 }
 
 /// `text` if there is no fault. An answer that this repository made up says so.
@@ -105,7 +122,7 @@ pub fn check(root: &Path, file: &str, right: &str) -> Result<String, String> {
     let (run, right) = (json(root, file)?, json(root, right)?);
     let mut faults = ending(&run);
     match run.get("structured_output") {
-        Some(said) => differ("answer", said, &right, &mut faults),
+        Some(said) => faults.extend(differ("answer", said, &right)),
         None => faults.push("structured_output: missing".to_string()),
     }
     verdict(&run, "ok answer".to_string(), &faults)

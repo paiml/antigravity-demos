@@ -51,9 +51,16 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
 fn print_mode(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
         ["ended", file] => answer::ended(root, file),
-        ["answer", file, right] => answer::check(root, file, right),
         ["last", file, right] => answer::last(root, file, right),
         ["talks", ids] => talks::check(root, ids),
+        _ => form(root, args),
+    }
+}
+
+/// What an answer in JSON says.
+fn form(root: &Path, args: &[&str]) -> Result<String, String> {
+    match args {
+        ["answer", file, right] => answer::check(root, file, right),
         ["rows", file, diary] => answer::rows(root, file, diary),
         _ => Err(USAGE.to_string()),
     }
