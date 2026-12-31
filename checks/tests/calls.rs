@@ -160,6 +160,14 @@ fn only_its_own_description_of_a_tool_is_read_without_a_question() {
             "~/.gemini/antigravity-cli/mcp/../settings.json",
         ),
         ("read_file", "~/.gemini/antigravity-cli/settings.json"),
+        (
+            "read_file",
+            "~/.gemini/antigravity-cli/mcp/workout/notes.txt",
+        ),
+        (
+            "read_file",
+            "~/.gemini/antigravity-cli/mcp/workout/a/b.json",
+        ),
         ("read_file", "x/~/.gemini/../../../../mcp/show.json"),
         ("read_file", "~/.ssh/config"),
     ] {
@@ -169,4 +177,7 @@ fn only_its_own_description_of_a_tool_is_read_without_a_question() {
     }
     let fault = read("read_file", own, true).expect_err("a question");
     assert!(fault.contains("by the documents: false"), "{fault}");
+    let other = own.replace("workout", "other");
+    let fault = read("read_file", &other, false).expect_err("a server that is not there");
+    assert!(fault.starts_with("no server other in the list"), "{fault}");
 }

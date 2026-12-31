@@ -34,7 +34,7 @@ servers: on
 rules: none for this
 a person is asked first
 [exit 0]
-$ $CHECK session demos/mcp/03/session.toml mcp:ran:workout/show 'no mcp::workout/purge'
+$ $CHECK session demos/mcp/03/session.toml read_file:ran:mcp/workout/show.json mcp:ran:workout/show 'no mcp::workout/purge'
 ok 2 calls, 1 asked
 [exit 0]
 $ cmp demos/mcp/03/log.csv demos/mcp/03/after.csv

@@ -43,6 +43,11 @@ $ ../../demos-build/debug/plates < demos/mcp/02/ask.jsonl > got.jsonl && grep -o
 "name":"plates_per_side"
 "text":"25 + 15"
 [exit 0]
-$ $CHECK session demos/mcp/02/session.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test --locked'
+$ $CHECK session demos/mcp/02/session.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test --locked' 'no edit_file::tests/' 'no edit_file::Cargo' 'no edit_file::src/main.rs' 'no write_file::.' 'no read_file::by-hand' 'no run_command::by-hand'
 ok 14 calls, 5 asked
 [exit 0]
+$ sed '/^step = 3$/{n;s/read/edit/}' demos/mcp/02/session.toml > demos/mcp/02/wrong.toml
+[exit 0]
+$ $CHECK session demos/mcp/02/wrong.toml 'no edit_file::tests/'
+RED in the record: edit_file::tests/
+[exit 1]

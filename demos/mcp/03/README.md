@@ -35,9 +35,9 @@ no rule: there the agent must ask. Sources: Google's pages on permissions and se
 
 ## Open `/mcp` before the first prompt
 
-We did so in every session that is recorded here and in demo 04. In two other starts we did not.
-The server ran, but the agent said that it had no such tool. That is what we saw in 1.6.7, in a
-few starts. It is not from the documents.
+We did so in the sessions that are recorded here and in demo 04. In two other starts we did not,
+and there the agent did not have `show`. That is what we saw in 1.6.7, in a few starts. It is not
+from the documents.
 
 `agy` starts the server in the folder where you start `agy`. A `command` with a relative path is
 read from there too, and not from `.agents/`.

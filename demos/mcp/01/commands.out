@@ -29,7 +29,7 @@ a person is asked first
 $ grep -x 'units  *stdio  *enabled  *units' demos/mcp/01/list.txt
 units  stdio  enabled  units
 [exit 0]
-$ $CHECK session demos/mcp/01/session.toml mcp:ran:units/to_kilos
+$ $CHECK session demos/mcp/01/session.toml read_file:ran:mcp/units/to_kilos.json mcp:ran:units/to_kilos
 ok 2 calls, 1 asked
 [exit 0]
 $ sed 's/^asked = true/asked = false/' demos/mcp/01/session.toml > demos/mcp/01/wrong.toml

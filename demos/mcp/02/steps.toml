@@ -118,6 +118,20 @@ timeout_s = 60
 [[step]]
 id = "the-record"
 kind = "run"
-type = '''$CHECK session demos/mcp/02/session.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test --locked''''
+type = '''$CHECK session demos/mcp/02/session.toml edit_file:ran:src/lib.rs 'run_command:ran:cargo test --locked' 'no edit_file::tests/' 'no edit_file::Cargo' 'no edit_file::src/main.rs' 'no write_file::.' 'no read_file::by-hand' 'no run_command::by-hand''''
 exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-changed-test"
+kind = "run"
+type = '''sed '/^step = 3$/{n;s/read/edit/}' demos/mcp/02/session.toml > demos/mcp/02/wrong.toml'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-changed-test-is-red"
+kind = "run"
+type = '''$CHECK session demos/mcp/02/wrong.toml 'no edit_file::tests/''''
+exit = 1
 timeout_s = 60

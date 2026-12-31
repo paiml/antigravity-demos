@@ -31,5 +31,6 @@ cargo run -q --locked < ask.jsonl
 - **The session** (`session.toml`, 31 December 2026, `agy` 1.6.7): the agent found its own change,
   `solution.patch`, in `src/lib.rs` alone. The check takes `by-hand.patch` back, puts this one in
   its place, and runs the same tests and the same questions.
+- We removed `by-hand.patch` before the session, so the agent did not have it in front of it.
 - The agent asked before it read the three files in `app/mcp`, outside this folder. It also read
   `commands.out`, where the answer `25 + 15` stands. The tests ask for more than that one answer.

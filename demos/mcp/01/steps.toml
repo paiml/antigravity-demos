@@ -69,7 +69,7 @@ timeout_s = 60
 [[step]]
 id = "the-record"
 kind = "run"
-type = '''$CHECK session demos/mcp/01/session.toml mcp:ran:units/to_kilos'''
+type = '''$CHECK session demos/mcp/01/session.toml read_file:ran:mcp/units/to_kilos.json mcp:ran:units/to_kilos'''
 exit = 0
 timeout_s = 60
 

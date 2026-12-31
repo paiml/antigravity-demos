@@ -76,7 +76,7 @@ timeout_s = 60
 [[step]]
 id = "the-record-with-purge-off"
 kind = "run"
-type = '''$CHECK session demos/mcp/04/session-off.toml run_command:person:ls 'no mcp::workout/purge''''
+type = '''$CHECK session demos/mcp/04/session-off.toml 'run_command:person:ls -la /work/home/.gemini/antigravity-cli/mcp/workout /work/antigravity-demos/demos/mcp/04' 'no mcp::workout/purge''''
 exit = 0
 timeout_s = 60
 

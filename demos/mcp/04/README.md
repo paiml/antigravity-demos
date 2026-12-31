@@ -39,4 +39,7 @@ mode and no rule. So it is the rule that makes the difference here.
   off. The agent had no such tool. It asked to list two folders in the terminal, and the answer
   was no. `after.csv` is the log after both, and nothing changed.
 
+We ran the session with `purge` off twice. In the first one a path of our machine stood in the
+command, so we did it again with the home folder at `/work/home`. The agent did the same.
+
 Open `/mcp` before the first prompt: demo 03 says why.
