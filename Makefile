@@ -3,6 +3,8 @@
 
 # The hook of demos/guardrails has a workspace of its own.
 GUARD = demos/guardrails/03/Cargo.toml
+# The client that is written in demos/agents, too.
+CLIENT = demos/agents/02/Cargo.toml
 
 gate: lint hygiene coverage contracts supply-chain comply demos
 
@@ -11,6 +13,8 @@ lint:
 	cargo clippy --workspace --all-targets --locked -- -D warnings
 	cargo fmt --manifest-path $(GUARD) --check
 	cargo clippy --manifest-path $(GUARD) --all-targets --locked -- -D warnings
+	cargo fmt --manifest-path $(CLIENT) --check
+	cargo clippy --manifest-path $(CLIENT) --all-targets --locked -- -D warnings
 
 # No key, no home folder and no mail address in any file.
 hygiene:
@@ -27,6 +31,7 @@ contracts:
 supply-chain:
 	cargo deny --locked check
 	cargo deny --locked --manifest-path $(GUARD) --config deny.toml check
+	cargo deny --locked --manifest-path $(CLIENT) --config deny.toml check
 
 # The index is built new each time: a check on an old one says nothing about this tree.
 comply:

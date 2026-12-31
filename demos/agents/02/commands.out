@@ -1,0 +1,2 @@
+$ cargo test --locked --manifest-path demos/agents/02/Cargo.toml --test stored > client.log 2>&1
+[exit 0]

@@ -1,0 +1,18 @@
+# The client reads an answer that Google prints.
+schema_version = 1
+demo = "agents-02"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", LC_ALL = "C" }
+
+[[step]]
+id = "tests-of-the-client"
+kind = "run"
+type = '''cargo test --locked --manifest-path demos/agents/02/Cargo.toml --test stored > client.log 2>&1'''
+exit = 0
+timeout_s = 300
