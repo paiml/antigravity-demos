@@ -1,0 +1,27 @@
+$ cargo build -q --locked -p workout-agent > build.log 2>&1
+[exit 0]
+$ ../../demos-build/debug/workout-agent read demos/agents/01/recorded/1-answer.json
+status       Completed
+id           interaction-1
+environment  environment-1
+step         function_call: write_to_file
+step         function_result
+step         model_output: I created [plan.md](file:///workspace/plan.md) with three lines: `squat`, `bench press`, and `deadlift`.
+step         thought
+tokens       10962 in, 3251 of them cached, 104 out, 73 thinking, 11139 in all
+[exit 0]
+$ ../../demos-build/debug/workout-agent replay demos/agents/01/request.json demos/agents/01/recorded
+round 1: Completed, 11139 tokens
+  asks write_to_file {"CodeContent":"squat\nbench press\ndeadlift\n","Description":"Create /workspace/plan.md with squat, bench press, and deadlift on three lines.","Overwrite":true,"TargetFile":"/workspace/plan.md"}
+  says I created [plan.md](file:///workspace/plan.md) with three lines: `squat`, `bench press`, and `deadlift`.
+[exit 0]
+$ sed 's/"id": "interaction-1"/"key": "interaction-1"/' demos/agents/01/recorded/1-answer.json > demos/agents/01/wrong.json
+[exit 0]
+$ ../../demos-build/debug/workout-agent read demos/agents/01/wrong.json
+RED not an answer: missing field `id` at line 67 column 1
+[exit 1]
+$ sed 's/"status": "completed"/"status": "complete"/' demos/agents/01/recorded/1-answer.json > demos/agents/01/wrong.json
+[exit 0]
+$ ../../demos-build/debug/workout-agent read demos/agents/01/wrong.json
+RED not an answer: unknown variant `complete`, expected one of `in_progress`, `requires_action`, `completed`, `failed`, `cancelled`, `incomplete`, `requires_continuation` at line 6 column 22
+[exit 1]
