@@ -1,5 +1,31 @@
-$ cargo test --locked --test total > step.tmp 2>&1; echo "exit $?"; grep -E "^test (result|.*FAILED)" step.tmp | sed 's/; finished in .*//'
+$ cargo build -q --locked --manifest-path ../../../Cargo.toml -p workout -p checks > ../../../build.log 2>&1
+[exit 0]
+$ cargo test --locked --test total > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
 exit 101
 test pounds_are_not_kilograms ... FAILED
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'exit 3' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+exit 2
+make: *** [ci.mk:9: step] Error 3
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+exit 2
+ok ended (made up, no answer of an agent)
+test pounds_are_not_kilograms ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+make: *** [ci.mk:14: step] Error 101
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'echo > tests/total.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+exit 2
+ok ended (made up, no answer of an agent)
+tests/total.rs
+make: *** [ci.mk:11: step] Error 1
+[exit 0]
+$ git checkout -q -- tests/total.rs
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'patch -s -p1 < made-up.patch; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+exit 0
+ok ended (made up, no answer of an agent)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 [exit 0]

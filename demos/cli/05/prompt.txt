@@ -1,0 +1,1 @@
+The tests in tests/total.rs fail. Repair src/lib.rs so that they pass. Change no other file. You cannot run a command here; the tests run after you.
