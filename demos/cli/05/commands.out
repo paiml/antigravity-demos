@@ -56,3 +56,14 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 [exit 0]
 $ git checkout -q -- src/lib.rs
 [exit 0]
+$ grep -Fx "exit 0" exit.txt
+exit 0
+[exit 0]
+$ git checkout -q -- src/lib.rs
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'cp session-lib.rs src/lib.rs; cat session-answer.json' --" > step.tmp 2>&1 && grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
+ok ended
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+[exit 0]
+$ git checkout -q -- src/lib.rs
+[exit 0]

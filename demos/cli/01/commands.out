@@ -40,3 +40,12 @@ $ echo '3 sessions, 6000 kg' > goal.tmp
 $ $CHECK last goal.tmp right-goal.txt
 ok last line: 3 sessions, 6000 kg
 [exit 0]
+$ $CHECK talks ids.txt 4
+ok 4 starts, 2 conversations
+[exit 0]
+$ $CHECK last goal.txt right-goal.txt
+ok last line: 3 sessions, 6000 kg
+[exit 0]
+$ sort -u ids.txt > ids.tmp && cut -d" " -f1 list.txt | sort | diff ids.tmp - && echo same
+same
+[exit 0]

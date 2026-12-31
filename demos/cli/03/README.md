@@ -16,4 +16,6 @@ A schema can ask for a number. It cannot ask for the right one. So a small Rust 
   does not ask for is red before a prompt is sent.
 - **The check**: the run came to its end, nothing was refused, and each field is what the tool
   prints. It names every field that is wrong, missing or unknown, not only the first.
-- **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.
+- **The session** ran on 31 December 2026 with `agy` 1.6.7 and Gemini Neon (High). `answer.json` and `exit.txt` are as they were written.
+  `notices.txt` is empty: there was no notice.
+- `made-up.json` is made up and only shows that the check works.
