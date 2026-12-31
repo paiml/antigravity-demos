@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["from", "to", "sessions", "count", "total_kg"],
+  "properties": {
+    "from": { "type": "string", "description": "YYYY-MM-DD" },
+    "to": { "type": "string", "description": "YYYY-MM-DD" },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["date", "exercise", "sets", "reps", "weight", "unit"],
+        "properties": {
+          "date": { "type": "string", "description": "YYYY-MM-DD" },
+          "exercise": { "type": "string" },
+          "sets": { "type": "integer" },
+          "reps": { "type": "integer" },
+          "weight": { "type": "number" },
+          "unit": { "type": "string", "enum": ["kg", "lb"] }
+        }
+      }
+    },
+    "count": { "type": "integer" },
+    "total_kg": { "type": "number" }
+  }
+}

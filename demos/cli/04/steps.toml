@@ -1,0 +1,88 @@
+# From rows to the data file, and one line that is named. The session is still to come.
+schema_version = 1
+demo = "cli-04"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "demos/cli/04"
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../../../../demos-build", CHECK = "../../../../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > ../../../build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-schema-fits-the-rows"
+kind = "run"
+type = '''$CHECK schema rows.schema.json made-up.json'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "one-row-for-each-line"
+kind = "run"
+type = '''$CHECK rows made-up.json diary.txt > rows.tmp && cat rows.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "line-4-lacks-only-its-weight"
+kind = "run"
+type = '''sed -n 4p rows.tmp | grep -Fx '2026-03-11,deadlift,3x5,?''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "one-bad-line-is-named"
+kind = "run"
+type = '''WORKOUT_FILE=log.tmp ../../../../../demos-build/debug/workout import - < rows.tmp'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "the-data-is-right"
+kind = "run"
+type = '''diff log.tmp right.csv && echo same'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "plant-a-guess"
+kind = "run"
+type = '''sed 's/3x5,?/3x5,110kg/' rows.tmp > guess.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-import-takes-a-guess"
+kind = "run"
+type = '''WORKOUT_FILE=guessed.tmp ../../../../../demos-build/debug/workout import - < guess.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-guess-is-red"
+kind = "run"
+type = '''diff guessed.tmp right.csv'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-a-line-left-out"
+kind = "run"
+type = '''sed '/3x5,?/d' made-up.json > short.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-line-left-out-is-red"
+kind = "run"
+type = '''$CHECK rows short.tmp diary.txt'''
+exit = 1
+timeout_s = 60

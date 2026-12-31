@@ -26,6 +26,11 @@ equations:
     domain: all files t that git has
     codomain: green or red
     invariants: [what was found is not printed]
+  answer_is_right:
+    formula: 'green(a, w) = ended(a) and said(a) = printed(w)'
+    domain: the stored JSON a of one run without the interface, and what the tool prints w
+    codomain: green or red
+    invariants: [a run cut off is red, every wrong field is named]
 proof_obligations:
   - type: invariant
     property: A demo is green only when it prints exactly its commands.out
@@ -43,6 +48,10 @@ proof_obligations:
     property: A tree is green only when it has files and none of them holds a key, a home folder or a mail address
     formal: 'forall t, green(t) implies files(t) > 0'
     applies_to: tree_is_clean
+  - type: invariant
+    property: An answer is green only when the run ended well and each field is what the tool prints
+    formal: 'forall a w, green(a, w) implies ended(a) and said(a) = printed(w)'
+    applies_to: answer_is_right
 falsification_tests:
   - id: FALSIFY-DEM-001
     rule: Other output, another exit code, a stray file and no demo are red
@@ -109,10 +118,40 @@ falsification_tests:
     prediction: the hook is asked, and its answer is held against the record
     test: cargo test -p checks --test session a_record_that_its_hook_does_not_bear_out_is_red -- --exact
     if_fails: A record can praise a hook that does not answer
+  - id: FALSIFY-DEM-014
+    rule: An answer with a wrong, missing or unknown field is red
+    prediction: every one of these fields is named, not only the first
+    test: cargo test -p checks --test answer every_wrong_field_is_named -- --exact
+    if_fails: The sums of an agent are believed because their form is right
+  - id: FALSIFY-DEM-015
+    rule: A run that met its time limit, failed, or was refused an action is red
+    prediction: the reason is named
+    test: cargo test -p checks --test answer a_run_that_did_not_end_well_is_red -- --exact
+    if_fails: Half an answer is taken for a whole one
+  - id: FALSIFY-DEM-016
+    rule: A plain answer whose last line is not the last line of the tool is red
+    prediction: both lines are printed
+    test: cargo test -p checks --test answer another_last_line_is_red -- --exact
+    if_fails: A wrong sum in a good sentence is believed
+  - id: FALSIFY-DEM-017
+    rule: A continued or resumed conversation with another id, or a line that is no id, is red
+    prediction: each planted fault is named
+    test: cargo test -p checks --test talks every_wrong_id_is_red -- --exact
+    if_fails: A new conversation is taken for the old one, or a list shows other work
+  - id: FALSIFY-DEM-018
+    rule: An answer that leaves a line of the diary out is red
+    prediction: both counts are printed
+    test: cargo test -p checks --test answer a_row_for_each_line_or_red -- --exact
+    if_fails: A session is lost without a word, and the import names the wrong line
+  - id: FALSIFY-DEM-019
+    rule: A schema that does not fit what the tool prints is red
+    prediction: each place where the two do not fit is named
+    test: cargo test -p checks --test schema a_schema_that_drifts_from_the_tool_is_red -- --exact
+    if_fails: An agent is held to a form that no right answer has
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013]
-  pass_criteria: All thirteen falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017, FALSIFY-DEM-018, FALSIFY-DEM-019]
+  pass_criteria: All nineteen falsification tests pass
   falsification: A planted fault passes

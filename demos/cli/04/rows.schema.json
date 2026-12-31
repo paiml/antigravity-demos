@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rows"],
+  "properties": {
+    "rows": {
+      "type": "array",
+      "description": "One row for each line of the diary, in the same order",
+      "items": { "type": "string", "description": "date,exercise,SETSxREPS,WEIGHT" }
+    }
+  }
+}

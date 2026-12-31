@@ -1,0 +1,102 @@
+# The CI step with a stand-in where agy would be. The session is still to come.
+schema_version = 1
+demo = "cli-05"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "demos/cli/05"
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../../../../demos-build", CHECK = "../../../../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path ../../../Cargo.toml -p workout -p checks > ../../../build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-tests-are-red"
+kind = "run"
+type = '''cargo test --locked --test total -- --test-threads=1 > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "stand-in-meets-the-time-limit"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'exit 3' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "stand-in-was-refused-an-action"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'cat made-up-refused.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "stand-in-only-says-it-is-done"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "stand-in-empties-the-tests"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'echo > tests/total.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "put-the-tests-back"
+kind = "run"
+type = '''git checkout -q -- tests/total.rs'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "stand-in-stages-a-new-file"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'echo > tests/extra.rs; git add tests/extra.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-it-away"
+kind = "run"
+type = '''git rm -q -f tests/extra.rs'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "stand-in-leaves-an-ignored-file"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'echo > tests/extra.tmp; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "take-that-away-too"
+kind = "run"
+type = '''rm tests/extra.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "stand-in-repairs-the-library"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'patch -s -p1 < made-up.patch; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "back-to-the-start"
+kind = "run"
+type = '''git checkout -q -- src/lib.rs'''
+exit = 0
+timeout_s = 60

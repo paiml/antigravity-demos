@@ -1,0 +1,1 @@
+Read log.csv. Each line is date;exercise;sets;reps;kilograms. Report the week from 2026-03-09 to 2026-03-15. total_kg is the sum of sets x reps x kilograms, with one decimal. Run no command.

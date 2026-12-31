@@ -1,0 +1,46 @@
+# The last line of an answer, held against the tool. The session is still to come.
+schema_version = 1
+demo = "cli-02"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "demos/cli/02"
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../../../../demos-build", CHECK = "../../../../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > ../../../build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-tool-says"
+kind = "run"
+type = '''WORKOUT_FILE=log.csv ../../../../../demos-build/debug/workout week --of 2026-03-09 > week.tmp && cat week.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-wrong-sum-is-red"
+kind = "run"
+type = '''$CHECK last made-up-answer.txt week.tmp'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "plant-the-right-sum"
+kind = "run"
+type = '''sed 's/5502.5/5552.5/' made-up-answer.txt > answer.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-right-sum-passes"
+kind = "run"
+type = '''$CHECK last answer.tmp week.tmp'''
+exit = 0
+timeout_s = 60

@@ -1,0 +1,7 @@
+Read log.csv. How many sessions does it have in the week of 2026-03-09? My goal for that week is 3 sessions and 6000 kg. Keep the goal in this conversation. Do not write it to a file.
+
+Which goal did I give you for the week of 2026-03-09? Answer in one line.
+
+Which goal did I give you for the week of 2026-03-09? If I gave you none in this conversation, say so. Read no file.
+
+Write the goal I gave you to goal.txt. One line, in this form: N sessions, X kg
