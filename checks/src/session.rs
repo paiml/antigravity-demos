@@ -116,15 +116,19 @@ fn asks_to_run(said: &Said, free: bool) -> bool {
     }
 }
 
+/// Whether a person is asked before a file is read or written.
+fn asks_to_touch(call: &Call, settings: &Settings) -> bool {
+    let writes = call.tool != Tool::ReadFile;
+    outside(&call.target) || (writes && settings.agent_mode == Mode::Default)
+}
+
 /// Whether the documents say that the person is asked, when no hook and no deny rule comes first.
 fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
-    let outside = outside(&call.target);
     let free = settings.tool_permission == ToolPermission::ProceedInSandbox;
     match call.tool {
-        Tool::ReadFile => outside,
-        Tool::WriteFile | Tool::EditFile => outside || settings.agent_mode == Mode::Default,
         Tool::RunCommand => asks_to_run(said, free && confined(call, sandbox)),
         Tool::Mcp => asks_to_run(said, false),
+        _ => asks_to_touch(call, settings),
     }
 }
 

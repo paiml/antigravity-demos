@@ -68,11 +68,17 @@ impl Server {
                 "serverInfo": self.info()}),
             );
         }
+        if self.initialized && request.method == "ping" {
+            return Ok(json!({}));
+        }
         if !self.initialized {
             request.fits_version()?;
         }
+        self.run(request)
+    }
+
+    fn run(&self, request: &Request) -> Outcome {
         match request.method.as_str() {
-            "ping" if self.initialized => Ok(json!({})),
             "server/discover" => Ok(json!({"supportedVersions": [VERSION],
                 "capabilities": {"tools": {}}, "ttlMs": 0, "cacheScope": "private"})),
             "tools/list" => Ok(self.list()),

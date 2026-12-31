@@ -11,21 +11,25 @@ use std::path::Path;
 /// Each value of an answer, by its place in it, such as `/result/content/0/text`.
 type Places = BTreeMap<String, String>;
 
-fn flat(value: &Value, place: &str, places: &mut Places) {
+/// The parts of an object or a list, each with its name or its number.
+fn parts(value: &Value) -> Vec<(String, &Value)> {
     match value {
-        Value::Object(parts) if !parts.is_empty() => {
-            for (name, part) in parts {
-                flat(part, &format!("{place}/{name}"), places);
-            }
-        }
-        Value::Array(parts) if !parts.is_empty() => {
-            for (i, part) in parts.iter().enumerate() {
-                flat(part, &format!("{place}/{i}"), places);
-            }
-        }
-        _ => {
-            places.insert(place.to_string(), value.to_string());
-        }
+        Value::Object(all) => all
+            .iter()
+            .map(|(name, part)| (name.clone(), part))
+            .collect(),
+        Value::Array(all) => (0..).map(|i: usize| i.to_string()).zip(all).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn flat(value: &Value, place: &str, places: &mut Places) {
+    let parts = parts(value);
+    if parts.is_empty() {
+        places.insert(place.to_string(), value.to_string());
+    }
+    for (name, part) in parts {
+        flat(part, &format!("{place}/{name}"), places);
     }
 }
 
