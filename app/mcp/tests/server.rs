@@ -1,17 +1,20 @@
 //! What the server answers, from the first line to the end of the input.
 
 use serde_json::{Value, json};
-use workout_mcp::{Server, Tool, one};
+use workout_mcp::{MAX_LINE, Server, Tool, one};
 
-fn echo() -> Server {
-    let tool = Tool {
+fn tool() -> Tool {
+    Tool {
         name: "echo",
         description: "Say it again.",
         input: ("text", json!({"type": "string"})),
         deletes: false,
         call: Box::new(|sent| one(sent, "text", "hello").map(str::to_string)),
-    };
-    Server::new("test", "1.0", vec![tool])
+    }
+}
+
+fn echo() -> Server {
+    Server::new("test", "1.0", vec![tool()])
 }
 
 /// The answer to a request that names its version, as 2026-07-28 wants it.
@@ -31,7 +34,7 @@ fn it_says_what_it_is_and_what_it_offers() {
     let from = &found["_meta"]["io.modelcontextprotocol/serverInfo"];
     assert_eq!(*from, json!({"name": "test", "version": "1.0"}));
     let list = &ask("tools/list", json!({}))["result"];
-    assert_eq!(list["tools"], json!([echo().tools[0].describe()]));
+    assert_eq!(list["tools"], json!([tool().describe()]));
 }
 
 #[test]
@@ -90,7 +93,7 @@ fn a_client_that_shakes_hands_gets_the_version_before() {
                 &json!({"protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
                     "serverInfo": server}),
                 &json!({}),
-                &json!({"tools": [echo().tools[0].describe()]}),
+                &json!({"tools": [tool().describe()]}),
             ]
         );
     }
@@ -121,4 +124,20 @@ fn a_handshake_does_not_switch_the_version_check_off() {
         r#","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2031-01-28"}}}"#,
     );
     assert_eq!(code(&[OPEN, TAKEN, named]), -32022);
+}
+
+#[test]
+fn a_line_that_is_too_long_is_refused_and_the_next_one_is_read() {
+    let line = request(1, "tools/list");
+    let longest = line.clone() + &" ".repeat(MAX_LINE - line.len());
+    assert_eq!(code(&[&longest]), -32602);
+    let answers = serve(&[
+        &longest,
+        &(longest.clone() + " "),
+        &request(2, "tools/list"),
+    ]);
+    assert_eq!(answers[0]["id"], 1);
+    assert_eq!(answers[1]["error"]["code"], -32600);
+    assert_eq!(answers[1].get("id"), None);
+    assert_eq!(answers[2]["id"], 2);
 }

@@ -10,11 +10,31 @@ pub mod units;
 
 use message::{Outcome, Problem, Request};
 use serde_json::{Value, json};
-use std::io::{BufRead, Write};
+use std::io::{self, BufRead, ErrorKind, Read, Write};
 pub use tool::{Tool, one};
 
 pub const VERSION: &str = "2026-07-28";
 pub const VERSION_BEFORE: &str = "2025-11-25";
+
+/// The most bytes that a line may have. A longer one is not kept in memory.
+pub const MAX_LINE: usize = 1024 * 1024;
+
+/// The next line, or what is wrong with it. Nothing when the input ends.
+fn next(input: &mut impl BufRead) -> io::Result<Option<Result<String, Problem>>> {
+    let mut line = Vec::new();
+    let most = MAX_LINE as u64 + 1;
+    input.by_ref().take(most).read_until(b'\n', &mut line)?;
+    if line.is_empty() {
+        return Ok(None);
+    }
+    if line.len() > MAX_LINE && !line.ends_with(b"\n") {
+        input.skip_until(b'\n')?;
+        let text = format!("the line is too long: send at most {MAX_LINE} bytes");
+        return Ok(Some(Err(Problem::new(-32600, text))));
+    }
+    let line = String::from_utf8(line).map_err(|e| io::Error::new(ErrorKind::InvalidData, e))?;
+    Ok(Some(Ok(line)))
+}
 
 /// How far a client is that begins with `initialize`.
 #[derive(PartialEq, Eq)]
@@ -25,9 +45,9 @@ enum Before {
 }
 
 pub struct Server {
-    pub name: &'static str,
-    pub version: &'static str,
-    pub tools: Vec<Tool>,
+    name: &'static str,
+    version: &'static str,
+    tools: Vec<Tool>,
     before: Before,
 }
 
@@ -46,9 +66,13 @@ impl Server {
     ///
     /// # Errors
     /// The input cannot be read, or the output cannot be written.
-    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-        for line in input.lines() {
-            if let Some(answer) = self.answer(&line?) {
+    pub fn serve(&mut self, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+        while let Some(line) = next(&mut input)? {
+            let answer = match line {
+                Ok(line) => self.answer(&line),
+                Err(problem) => Some(problem.reply(None)),
+            };
+            if let Some(answer) = answer {
                 writeln!(output, "{answer}")?;
                 output.flush()?;
             }

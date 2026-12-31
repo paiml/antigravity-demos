@@ -4,7 +4,7 @@ metadata:
   created: '2026-12-31'
   author: Pragmatic AI Labs
   description: What a server says to an agent, and what an agent cannot do with it
-  references: [Model Context Protocol of 2026-07-28 at modelcontextprotocol.io]
+  references: [Model Context Protocol of 2026-07-28 and 2025-11-25 at modelcontextprotocol.io]
 equations:
   answer:
     formula: 'answer(line) = one line of JSON if line has an id or cannot be read, else nothing'
@@ -62,10 +62,25 @@ falsification_tests:
     prediction: 225 lb are 102.06 kg
     test: cargo test -p workout-mcp --test units pounds_become_kilograms -- --exact
     if_fails: The first server that a learner meets gives a wrong number
+  - id: FALSIFY-MCP-008
+    rule: A client of 2025-11-25 gets the answers of that version
+    prediction: no field of 2026-07-28 is in them, and a ping gets an empty result
+    test: cargo test -p workout-mcp --test server a_client_that_shakes_hands_gets_the_version_before -- --exact
+    if_fails: An older client reads fields that its version does not have
+  - id: FALSIFY-MCP-009
+    rule: A handshake does not switch the version check off
+    prediction: a request that names an unknown version is refused after it too
+    test: cargo test -p workout-mcp --test server a_handshake_does_not_switch_the_version_check_off -- --exact
+    if_fails: A request of another version is answered as if it fitted
+  - id: FALSIFY-MCP-010
+    rule: A line has a longest length
+    prediction: one byte more is refused, and the next line is answered
+    test: cargo test -p workout-mcp --test server a_line_that_is_too_long_is_refused_and_the_next_one_is_read -- --exact
+    if_fails: One line without an end fills the memory
 qa_gate:
   id: F-MCP-001
   name: The server for agents
   description: One line in, one line out, the rules of the command line, and one date for a purge
-  checks: [FALSIFY-MCP-001, FALSIFY-MCP-002, FALSIFY-MCP-003, FALSIFY-MCP-004, FALSIFY-MCP-005, FALSIFY-MCP-006, FALSIFY-MCP-007]
-  pass_criteria: All seven falsification tests pass
+  checks: [FALSIFY-MCP-001, FALSIFY-MCP-002, FALSIFY-MCP-003, FALSIFY-MCP-004, FALSIFY-MCP-005, FALSIFY-MCP-006, FALSIFY-MCP-007, FALSIFY-MCP-008, FALSIFY-MCP-009, FALSIFY-MCP-010]
+  pass_criteria: All ten falsification tests pass
   falsification: Take a file name from the caller
