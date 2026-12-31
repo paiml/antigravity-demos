@@ -1,7 +1,7 @@
 # Start, stop and resume
 
-A session is told a goal that stands in no file. Then it is left, continued, and later opened again
-by its id. If the goal comes back, it came from the conversation.
+A session is told a goal that is not in the log. Then it is left, continued, and later opened again
+by its id. It may read no file, so if the goal comes back, it came from the conversation.
 
 - `agy -c` continues the most recent conversation of this folder
 - `agy -r <id>` opens the one with this id
