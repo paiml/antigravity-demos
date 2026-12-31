@@ -55,3 +55,38 @@ fn an_answer_is_one_line() {
         r#"{"error":{"code":-32603,"data":{"more":1},"message":"two\nlines"},"id":"a","jsonrpc":"2.0"}"#
     );
 }
+
+const META: &str = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#;
+
+/// The answer to a request with these parameters, if its version does not fit.
+fn unfit(params: &str) -> Value {
+    let line = format!(r#"{{"id":7,"method":"m","params":{{{params}}}}}"#);
+    let request = Request::read(&line).ok().flatten().expect("a request");
+    let answer = request.fits_version().err();
+    let answer = answer.map(|p| p.reply(Some(&request.id)));
+    serde_json::from_str(&answer.unwrap_or("null".to_string())).expect("JSON")
+}
+
+#[test]
+fn another_version_is_told_which_one_is_spoken() {
+    assert_eq!(unfit(META), json!(null));
+    assert_eq!(
+        unfit(&META.replace("2026-07", "2031-01")),
+        json!({"jsonrpc": "2.0", "id": 7, "error": {"code": -32022, "message": "Unsupported protocol version",
+            "data": {"supported": ["2026-07-28"], "requested": "2031-01-28"}}})
+    );
+    for (params, says) in [
+        ("", "protocolVersion \"2026-07-28\" in params._meta"),
+        (
+            &META.replace("Capabilities", ""),
+            "clientCapabilities in params._meta; {}",
+        ),
+    ] {
+        let error = &unfit(params)["error"];
+        assert_eq!(error["code"], -32602);
+        assert!(
+            error["message"].as_str().is_some_and(|t| t.contains(says)),
+            "{error}"
+        );
+    }
+}

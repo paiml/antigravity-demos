@@ -1,6 +1,10 @@
 //! One line in, one line out: requests, results and errors in the form of JSON-RPC 2.0.
 
+use crate::VERSION;
 use serde_json::{Value, json};
+
+const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
+const ABILITIES_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
 
 /// Why a request has no result.
 pub struct Problem {
@@ -68,5 +72,28 @@ impl Request {
             method: method.to_string(),
             params: message["params"].clone(),
         }))
+    }
+
+    /// Whether the request names the version that is spoken here, and what the client can do.
+    pub fn fits_version(&self) -> Result<(), Problem> {
+        let meta = &self.params["_meta"];
+        let Some(asked) = meta[VERSION_KEY].as_str() else {
+            let text = format!(
+                "no version: send {VERSION_KEY} {VERSION:?} in params._meta, or initialize"
+            );
+            return Err(Problem::new(-32602, text));
+        };
+        if asked != VERSION {
+            return Err(Problem {
+                code: -32022,
+                text: "Unsupported protocol version".to_string(),
+                data: Some(json!({"supported": [VERSION], "requested": asked})),
+            });
+        }
+        if !meta[ABILITIES_KEY].is_object() {
+            let text = format!("send {ABILITIES_KEY} in params._meta; {{}} will do");
+            return Err(Problem::new(-32602, text));
+        }
+        Ok(())
     }
 }
