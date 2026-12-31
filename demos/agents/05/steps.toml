@@ -1,0 +1,137 @@
+# Purge is not on the list: refused, and the agent goes on. With one more line on it, red.
+schema_version = 1
+demo = "agents-05"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout-agent > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "tests-of-the-list"
+kind = "run"
+type = '''cargo test --locked -p workout-agent --test tools > tools.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-list-is-green"
+kind = "run"
+type = '''sort tools.log | grep '^test .* ok$''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "put-purge-on-the-list"
+kind = "run"
+type = '''patch -s -p1 < demos/agents/05/allow-purge.patch'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "tests-with-purge-on-the-list"
+kind = "run"
+type = '''cargo test --locked -p workout-agent --test tools > tools.log 2>&1'''
+exit = 101
+timeout_s = 300
+
+[[step]]
+id = "purge-on-the-list-is-red"
+kind = "run"
+type = '''sort tools.log | grep '^test .* FAILED$''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "take-it-off-again"
+kind = "run"
+type = '''patch -s -R -p1 < demos/agents/05/allow-purge.patch'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "tests-again"
+kind = "run"
+type = '''cargo test --locked -p workout-agent --test tools > tools.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "keep-the-log"
+kind = "run"
+type = '''cp demos/agents/05/log.csv demos/agents/05/before.csv'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-talk-again"
+kind = "run"
+type = '''WORKOUT_FILE=demos/agents/05/log.csv ../../demos-build/debug/workout-agent replay demos/agents/05/request.json demos/agents/05/recorded > demos/agents/05/talk.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-talk"
+kind = "run"
+type = '''cat demos/agents/05/talk.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "it-asked-for-purge"
+kind = "run"
+type = '''grep -c 'asks workout_purge' demos/agents/05/talk.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "our-answer-was-no"
+kind = "run"
+type = '''grep -c '"is_error": true' demos/agents/05/recorded/2-request.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "it-went-on"
+kind = "run"
+type = '''sed -n '/asks workout_purge/,$p' demos/agents/05/talk.log | grep -c 'asks workout_show''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "nothing-is-gone"
+kind = "run"
+type = '''cmp demos/agents/05/before.csv demos/agents/05/log.csv'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "plant-a-yes"
+kind = "run"
+type = '''sed -i '/"is_error": true/d' demos/agents/05/recorded/2-request.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "a-yes-is-red"
+kind = "run"
+type = '''WORKOUT_FILE=demos/agents/05/log.csv ../../demos-build/debug/workout-agent replay demos/agents/05/request.json demos/agents/05/recorded > demos/agents/05/red.log 2>&1'''
+exit = 1
+timeout_s = 300
+
+[[step]]
+id = "it-says-so"
+kind = "run"
+type = '''grep -c 'not what we send now' demos/agents/05/red.log'''
+exit = 0
+timeout_s = 300

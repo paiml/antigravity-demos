@@ -1,0 +1,31 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "agent_config": {
+    "max_total_tokens": 50000,
+    "type": "antigravity"
+  },
+  "environment": {
+    "network": "disabled",
+    "type": "remote"
+  },
+  "input": "How did my squat go? Use the tool workout_show to read the training log. Then say in one sentence which day had the heaviest weight.",
+  "tools": [
+    {
+      "description": "Shows all sessions of one exercise from the training log, by week.",
+      "name": "workout_show",
+      "parameters": {
+        "properties": {
+          "exercise": {
+            "description": "The exercise, for example squat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

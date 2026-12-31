@@ -1,0 +1,58 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "environment_id": "environment-1",
+  "id": "interaction-2",
+  "object": "interaction",
+  "previous_interaction_id": "interaction-1",
+  "status": "completed",
+  "steps": [
+    {
+      "call_id": "call-1",
+      "is_error": false,
+      "name": "workout_show",
+      "result": {
+        "output": "squat\nweek of 2026-03-02\n  2026-03-02  5x5  80 kg\nweek of 2026-03-09\n  2026-03-09  5x5  82.5 kg\n2 sessions\n"
+      },
+      "type": "function_result"
+    },
+    {
+      "content": [
+        {
+          "text": "Your heaviest squat session was on 2026-03-09, when you lifted 82.5 kg for 5x5.",
+          "type": "text"
+        }
+      ],
+      "type": "model_output"
+    },
+    {
+      "signature": "removed",
+      "type": "thought"
+    }
+  ],
+  "usage": {
+    "cached_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 2662
+      }
+    ],
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 4935
+      }
+    ],
+    "output_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 34
+      }
+    ],
+    "total_cached_tokens": 2662,
+    "total_input_tokens": 4935,
+    "total_output_tokens": 34,
+    "total_thought_tokens": 101,
+    "total_tokens": 5070,
+    "total_tool_use_tokens": 0
+  }
+}

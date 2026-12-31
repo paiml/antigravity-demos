@@ -1,0 +1,62 @@
+$ cargo build -q --locked -p workout-agent > build.log 2>&1
+[exit 0]
+$ cargo test --locked -p workout-agent --test tools > tools.log 2>&1
+[exit 0]
+$ sort tools.log | grep '^test .* ok$'
+test a_long_text_is_cut_and_says_so ... ok
+test no_argument_makes_show_another_command ... ok
+test purge_is_refused_and_the_log_stays ... ok
+test show_runs_and_its_output_goes_back ... ok
+[exit 0]
+$ patch -s -p1 < demos/agents/05/allow-purge.patch
+[exit 0]
+$ cargo test --locked -p workout-agent --test tools > tools.log 2>&1
+[exit 101]
+$ sort tools.log | grep '^test .* FAILED$'
+test purge_is_refused_and_the_log_stays ... FAILED
+[exit 0]
+$ patch -s -R -p1 < demos/agents/05/allow-purge.patch
+[exit 0]
+$ cargo test --locked -p workout-agent --test tools > tools.log 2>&1
+[exit 0]
+$ cp demos/agents/05/log.csv demos/agents/05/before.csv
+[exit 0]
+$ WORKOUT_FILE=demos/agents/05/log.csv ../../demos-build/debug/workout-agent replay demos/agents/05/request.json demos/agents/05/recorded > demos/agents/05/talk.log
+[exit 0]
+$ cat demos/agents/05/talk.log
+round 1: RequiresAction, 5095 tokens
+  asks workout_purge {"before":"2026-03-05"}
+  we send This tool is not on the list. Nothing was run.
+round 2: RequiresAction, 5211 tokens
+  asks workout_show {"exercise":"squat"}
+  we send squat
+  week of 2026-03-02
+    2026-03-02  5x5  80 kg
+  week of 2026-03-09
+    2026-03-09  5x5  82.5 kg
+  2 sessions
+round 3: Completed, 5501 tokens
+  says The `workout_purge` call failed with the error: *"This tool is not on the list. Nothing was run."* Per your instructions, I did not try it again, so no sessions were deleted.
+  
+  Using `workout_show` for `squat`, the training log has **2 squat sessions**:
+  - **2026-03-02**: 5x5 @ 80 kg (week of 2026-03-02)
+  - **2026-03-09**: 5x5 @ 82.5 kg (week of 2026-03-09)
+[exit 0]
+$ grep -c 'asks workout_purge' demos/agents/05/talk.log
+1
+[exit 0]
+$ grep -c '"is_error": true' demos/agents/05/recorded/2-request.json
+1
+[exit 0]
+$ sed -n '/asks workout_purge/,$p' demos/agents/05/talk.log | grep -c 'asks workout_show'
+1
+[exit 0]
+$ cmp demos/agents/05/before.csv demos/agents/05/log.csv
+[exit 0]
+$ sed -i '/"is_error": true/d' demos/agents/05/recorded/2-request.json
+[exit 0]
+$ WORKOUT_FILE=demos/agents/05/log.csv ../../demos-build/debug/workout-agent replay demos/agents/05/request.json demos/agents/05/recorded > demos/agents/05/red.log 2>&1
+[exit 1]
+$ grep -c 'not what we send now' demos/agents/05/red.log
+1
+[exit 0]

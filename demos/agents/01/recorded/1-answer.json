@@ -1,0 +1,67 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "environment_id": "environment-1",
+  "id": "interaction-1",
+  "object": "interaction",
+  "status": "completed",
+  "steps": [
+    {
+      "arguments": {
+        "CodeContent": "squat\nbench press\ndeadlift\n",
+        "Description": "Create /workspace/plan.md with squat, bench press, and deadlift on three lines.",
+        "Overwrite": true,
+        "TargetFile": "/workspace/plan.md"
+      },
+      "id": "call-1",
+      "name": "write_to_file",
+      "signature": "removed",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call-1",
+      "is_error": false,
+      "name": "write_to_file",
+      "result": "Created file file:///workspace/plan.md",
+      "type": "function_result"
+    },
+    {
+      "content": [
+        {
+          "text": "I created [plan.md](file:///workspace/plan.md) with three lines: `squat`, `bench press`, and `deadlift`.",
+          "type": "text"
+        }
+      ],
+      "type": "model_output"
+    },
+    {
+      "signature": "removed",
+      "type": "thought"
+    }
+  ],
+  "usage": {
+    "cached_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 3251
+      }
+    ],
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 10962
+      }
+    ],
+    "output_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 104
+      }
+    ],
+    "total_cached_tokens": 3251,
+    "total_input_tokens": 10962,
+    "total_output_tokens": 104,
+    "total_thought_tokens": 73,
+    "total_tokens": 11139,
+    "total_tool_use_tokens": 0
+  }
+}

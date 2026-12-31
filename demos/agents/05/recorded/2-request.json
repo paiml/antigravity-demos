@@ -1,0 +1,56 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "agent_config": {
+    "max_total_tokens": 50000,
+    "type": "antigravity"
+  },
+  "environment": "environment-1",
+  "input": [
+    {
+      "call_id": "call-1",
+      "is_error": true,
+      "name": "workout_purge",
+      "result": {
+        "error": "This tool is not on the list. Nothing was run."
+      },
+      "type": "function_result"
+    }
+  ],
+  "previous_interaction_id": "interaction-1",
+  "tools": [
+    {
+      "description": "Shows all sessions of one exercise from the training log, by week.",
+      "name": "workout_show",
+      "parameters": {
+        "properties": {
+          "exercise": {
+            "description": "The exercise, for example squat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    },
+    {
+      "description": "Deletes all sessions before a date from the training log.",
+      "name": "workout_purge",
+      "parameters": {
+        "properties": {
+          "before": {
+            "description": "The date, as 2026-03-05",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

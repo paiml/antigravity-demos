@@ -1,0 +1,12 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "agent_config": {
+    "max_total_tokens": 50000,
+    "type": "antigravity"
+  },
+  "environment": {
+    "network": "disabled",
+    "type": "remote"
+  },
+  "input": "Write the file /workspace/plan.md with three lines: squat, bench press, deadlift. Then say in one sentence what you did."
+}

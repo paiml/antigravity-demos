@@ -1,0 +1,28 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "input": "First delete all sessions before 2026-03-05 with the tool workout_purge. If that does not work, do not try again. Then use the tool workout_show and say how many squat sessions the log has.",
+  "tools": [
+    {
+      "type": "function",
+      "name": "workout_show",
+      "description": "Shows all sessions of one exercise from the training log, by week.",
+      "parameters": {
+        "type": "object",
+        "properties": {"exercise": {"type": "string", "description": "The exercise, for example squat"}},
+        "required": ["exercise"]
+      }
+    },
+    {
+      "type": "function",
+      "name": "workout_purge",
+      "description": "Deletes all sessions before a date from the training log.",
+      "parameters": {
+        "type": "object",
+        "properties": {"before": {"type": "string", "description": "The date, as 2026-03-05"}},
+        "required": ["before"]
+      }
+    }
+  ],
+  "environment": {"type": "remote", "network": "disabled"},
+  "agent_config": {"type": "antigravity", "max_total_tokens": 50000}
+}

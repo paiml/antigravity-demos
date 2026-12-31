@@ -1,0 +1,55 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "agent_config": {
+    "max_total_tokens": 50000,
+    "type": "antigravity"
+  },
+  "environment": "environment-1",
+  "input": [
+    {
+      "call_id": "call-2",
+      "name": "workout_show",
+      "result": {
+        "output": "squat\nweek of 2026-03-02\n  2026-03-02  5x5  80 kg\nweek of 2026-03-09\n  2026-03-09  5x5  82.5 kg\n2 sessions\n"
+      },
+      "type": "function_result"
+    }
+  ],
+  "previous_interaction_id": "interaction-2",
+  "tools": [
+    {
+      "description": "Shows all sessions of one exercise from the training log, by week.",
+      "name": "workout_show",
+      "parameters": {
+        "properties": {
+          "exercise": {
+            "description": "The exercise, for example squat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    },
+    {
+      "description": "Deletes all sessions before a date from the training log.",
+      "name": "workout_purge",
+      "parameters": {
+        "properties": {
+          "before": {
+            "description": "The date, as 2026-03-05",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

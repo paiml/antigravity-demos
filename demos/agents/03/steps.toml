@@ -1,0 +1,95 @@
+# The second call names the first one and its sandbox. Another sandbox or another talk is red.
+schema_version = 1
+demo = "agents-03"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout-agent > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "both-calls-again"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/talk.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-talk"
+kind = "run"
+type = '''cat demos/agents/03/talk.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "all-four-lines-are-in-the-answer"
+kind = "run"
+type = '''sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -x -E ' *(squat|bench press|deadlift|overhead press)''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-second-request"
+kind = "run"
+type = '''grep -e '"environment"' -e '"previous_interaction_id"' demos/agents/03/recorded/2-request.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "plant-another-sandbox"
+kind = "run"
+type = '''sed -i.old 's/"environment-1"/"environment-2"/' demos/agents/03/recorded/2-answer.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "another-sandbox-is-red"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/red.log 2>&1'''
+exit = 1
+timeout_s = 300
+
+[[step]]
+id = "it-says-so"
+kind = "run"
+type = '''grep -c 'another sandbox' demos/agents/03/red.log'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "put-it-back"
+kind = "run"
+type = '''mv demos/agents/03/recorded/2-answer.json.old demos/agents/03/recorded/2-answer.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "plant-another-talk"
+kind = "run"
+type = '''sed -i 's/"interaction-1"/"interaction-9"/' demos/agents/03/recorded/2-request.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "another-talk-is-red"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/red.log 2>&1'''
+exit = 1
+timeout_s = 300
+
+[[step]]
+id = "it-says-that-too"
+kind = "run"
+type = '''grep -c 'not what we send now' demos/agents/03/red.log'''
+exit = 0
+timeout_s = 300

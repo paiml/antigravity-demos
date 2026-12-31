@@ -1,0 +1,38 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "environment_id": "environment-1",
+  "id": "interaction-1",
+  "object": "interaction",
+  "status": "requires_action",
+  "steps": [
+    {
+      "arguments": {
+        "exercise": "squat"
+      },
+      "id": "call-1",
+      "name": "workout_show",
+      "signature": "removed",
+      "type": "function_call"
+    }
+  ],
+  "usage": {
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 4765
+      }
+    ],
+    "output_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 20
+      }
+    ],
+    "total_cached_tokens": 0,
+    "total_input_tokens": 4765,
+    "total_output_tokens": 20,
+    "total_thought_tokens": 54,
+    "total_tokens": 4839,
+    "total_tool_use_tokens": 0
+  }
+}

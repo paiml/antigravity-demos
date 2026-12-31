@@ -1,0 +1,43 @@
+$ cargo build -q --locked -p workout-agent > build.log 2>&1
+[exit 0]
+$ ../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/talk.log
+[exit 0]
+$ cat demos/agents/03/talk.log
+round 1: Completed, 11133 tokens
+  asks write_to_file {"CodeContent":"squat\nbench press\ndeadlift\n","Description":"Create workout plan file with three exercises","Overwrite":true,"TargetFile":"/workspace/plan.md"}
+  says I created [plan.md](file:///workspace/plan.md) with the three lines `squat`, `bench press`, and `deadlift`.
+  we say Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.
+round 2: Completed, 11992 tokens
+  asks write_to_file {"Append":true,"CodeContent":"overhead press\n","Description":"Append overhead press as the fourth line in /workspace/plan.md","Overwrite":false,"TargetFile":"/workspace/plan.md"}
+  says I added `overhead press` as the fourth line of [plan.md](file:///workspace/plan.md). Here is the full file:
+  
+  ```markdown
+  squat
+  bench press
+  deadlift
+  overhead press
+  ```
+[exit 0]
+$ sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -x -E ' *(squat|bench press|deadlift|overhead press)'
+4
+[exit 0]
+$ grep -e '"environment"' -e '"previous_interaction_id"' demos/agents/03/recorded/2-request.json
+  "environment": "environment-1",
+  "previous_interaction_id": "interaction-1"
+[exit 0]
+$ sed -i.old 's/"environment-1"/"environment-2"/' demos/agents/03/recorded/2-answer.json
+[exit 0]
+$ ../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/red.log 2>&1
+[exit 1]
+$ grep -c 'another sandbox' demos/agents/03/red.log
+1
+[exit 0]
+$ mv demos/agents/03/recorded/2-answer.json.old demos/agents/03/recorded/2-answer.json
+[exit 0]
+$ sed -i 's/"interaction-1"/"interaction-9"/' demos/agents/03/recorded/2-request.json
+[exit 0]
+$ ../../demos-build/debug/workout-agent replay demos/agents/03/request.json demos/agents/03/recorded --then 'Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.' > demos/agents/03/red.log 2>&1
+[exit 1]
+$ grep -c 'not what we send now' demos/agents/03/red.log
+1
+[exit 0]

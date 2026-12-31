@@ -1,0 +1,60 @@
+# The stored answer of the first call, field by field, and two changed answers that are red.
+schema_version = 1
+demo = "agents-01"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout-agent > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "field-by-field"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent read demos/agents/01/recorded/1-answer.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "the-request-fits-and-the-talk-ends"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent replay demos/agents/01/request.json demos/agents/01/recorded'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "plant-a-lost-id"
+kind = "run"
+type = '''sed 's/"id": "interaction-1"/"key": "interaction-1"/' demos/agents/01/recorded/1-answer.json > demos/agents/01/wrong.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "a-lost-id-is-red"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent read demos/agents/01/wrong.json'''
+exit = 1
+timeout_s = 300
+
+[[step]]
+id = "plant-a-wrong-status"
+kind = "run"
+type = '''sed 's/"status": "completed"/"status": "complete"/' demos/agents/01/recorded/1-answer.json > demos/agents/01/wrong.json'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "a-wrong-status-is-red"
+kind = "run"
+type = '''../../demos-build/debug/workout-agent read demos/agents/01/wrong.json'''
+exit = 1
+timeout_s = 300

@@ -1,0 +1,25 @@
+--- a/app/agent/src/tools.rs
++++ b/app/agent/src/tools.rs
+@@ -16,7 +16,7 @@
+ /// limit too.
+ const MOST_SIGNS: usize = 4_000;
+ 
+-const ALLOWED: &[(&str, Tool)] = &[("workout_show", show)];
++const ALLOWED: &[(&str, Tool)] = &[("workout_show", show), ("workout_purge", purge)];
+ 
+ /// `workout show <exercise>`. The word `show` stands here, so no argument can make it another one.
+ fn show(arguments: &Map<String, Value>, log: &str) -> Result<String, String> {
+@@ -41,6 +41,13 @@
+     format!("{start}\n[cut: these are {MOST_SIGNS} of {all} signs]\n")
+ }
+ 
++/// What must not be here: the training log is gone after this.
++fn purge(arguments: &Map<String, Value>, log: &str) -> Result<String, String> {
++    let before = arguments["before"].as_str().unwrap_or_default();
++    let words = ["purge", "--before", before].map(str::to_string);
++    workout::run(&words, log).map_err(|fault| fault.text)
++}
++
+ /// The answer to one call, in the form that the API wants back. A call that is not on the list, or
+ /// that fails, gets an answer too: so the agent knows it, and can go on without it.
+ #[must_use]

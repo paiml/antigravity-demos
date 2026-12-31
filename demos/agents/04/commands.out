@@ -1,0 +1,46 @@
+$ cargo build -q --locked -p workout -p workout-agent > build.log 2>&1
+[exit 0]
+$ WORKOUT_FILE=demos/agents/04/log.csv ../../demos-build/debug/workout show squat
+squat
+week of 2026-03-02
+  2026-03-02  5x5  80 kg
+week of 2026-03-09
+  2026-03-09  5x5  82.5 kg
+2 sessions
+[exit 0]
+$ WORKOUT_FILE=demos/agents/04/log.csv ../../demos-build/debug/workout-agent replay demos/agents/04/request.json demos/agents/04/recorded > demos/agents/04/talk.log
+[exit 0]
+$ cat demos/agents/04/talk.log
+round 1: RequiresAction, 4839 tokens
+  asks workout_show {"exercise":"squat"}
+  we send squat
+  week of 2026-03-02
+    2026-03-02  5x5  80 kg
+  week of 2026-03-09
+    2026-03-09  5x5  82.5 kg
+  2 sessions
+round 2: Completed, 5070 tokens
+  says Your heaviest squat session was on 2026-03-09, when you lifted 82.5 kg for 5x5.
+[exit 0]
+$ grep -c 'asks workout_show' demos/agents/04/talk.log
+1
+[exit 0]
+$ sed -n '/: Completed/,$p' demos/agents/04/talk.log | grep -c '82[.,]5'
+1
+[exit 0]
+$ sed -i.old 's/"exercise": "[^"]*"/"exercise": "deadlift"/' demos/agents/04/recorded/1-answer.json
+[exit 0]
+$ WORKOUT_FILE=demos/agents/04/log.csv ../../demos-build/debug/workout-agent replay demos/agents/04/request.json demos/agents/04/recorded > demos/agents/04/red.log 2>&1
+[exit 1]
+$ grep -c 'not what we send now' demos/agents/04/red.log
+1
+[exit 0]
+$ mv demos/agents/04/recorded/1-answer.json.old demos/agents/04/recorded/1-answer.json
+[exit 0]
+$ sed -i 's/82.5/85/' demos/agents/04/log.csv
+[exit 0]
+$ WORKOUT_FILE=demos/agents/04/log.csv ../../demos-build/debug/workout-agent replay demos/agents/04/request.json demos/agents/04/recorded > demos/agents/04/red.log 2>&1
+[exit 1]
+$ grep -c 'not what we send now' demos/agents/04/red.log
+1
+[exit 0]
