@@ -15,6 +15,10 @@ agy --settings ./session-settings.json
 `purge` deletes data, so it takes one date and nothing else. A path, no date or two dates are
 refused. The answer says what to send, and nothing is deleted.
 
+**The server has no guard against a date that deletes everything.** One date far ahead empties the
+log, and there is no copy. Whether the person wants that is for `agy` to ask, before it uses the
+tool: that is what demo 04 is about.
+
 ## The mode is part of the demo
 
 `show` says that it only reads. In auto mode, where a personal account may start, such a tool runs

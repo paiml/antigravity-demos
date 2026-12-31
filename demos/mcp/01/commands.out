@@ -1,10 +1,10 @@
 $ cargo build -q --locked -p workout-mcp -p checks > build.log 2>&1
 [exit 0]
-$ ../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*'
+$ ../../demos-build/debug/units < demos/mcp/01/ask.jsonl > got.jsonl && grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*' got.jsonl
 "readOnlyHint":true
 "name":"to_kilos"
 [exit 0]
-$ ../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"text":"[^"]*"'
+$ grep -o '"text":"[^"]*"' got.jsonl
 "text":"225 lb are 102.06 kg"
 "text":"bad weight: heavy: send a number above 0 and below 1000"
 [exit 0]

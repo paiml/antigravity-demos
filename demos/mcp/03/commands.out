@@ -2,7 +2,7 @@ $ cargo build -q --locked -p workout -p checks > build.log 2>&1
 [exit 0]
 $ cp demos/mcp/03/log.csv demos/mcp/03/workouts.csv
 [exit 0]
-$ cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat | tee cli.txt
+$ cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat > cli.txt && cat cli.txt
 squat
 week of 2026-03-02
   2026-03-02  5x5  80 kg
@@ -13,13 +13,14 @@ week of 2026-03-09
 [exit 0]
 $ cd demos/mcp/03 && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
 [exit 0]
-$ grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl | grep -v '"workout"'
+$ grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl
 "name":"show"},
 "name":"purge"}
 [exit 0]
-$ cd demos/mcp/03 && printf "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt
+$ cd demos/mcp/03 && printf '%b' "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt
 [exit 0]
-$ cd demos/mcp/03 && printf "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp -s - cli.txt
+$ cd demos/mcp/03 && printf '%b' "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt
+- cli.txt differ: char 1, line 1
 [exit 1]
 $ sed -n '3,5s/.*"text":\(".*"\),"type".*"isError":\([a-z]*\).*/refused: \2 \1/p' demos/mcp/03/got.jsonl
 refused: true "bad date: other.csv: write a date like 2026-03-05"

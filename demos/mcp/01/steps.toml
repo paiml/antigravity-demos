@@ -20,14 +20,14 @@ timeout_s = 300
 [[step]]
 id = "what-it-offers"
 kind = "run"
-type = '''../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*''''
+type = '''../../demos-build/debug/units < demos/mcp/01/ask.jsonl > got.jsonl && grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*' got.jsonl'''
 exit = 0
 timeout_s = 60
 
 [[step]]
 id = "what-it-says"
 kind = "run"
-type = '''../../demos-build/debug/units < demos/mcp/01/ask.jsonl | grep -o '"text":"[^"]*"''''
+type = '''grep -o '"text":"[^"]*"' got.jsonl'''
 exit = 0
 timeout_s = 60
 

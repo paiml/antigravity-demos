@@ -27,7 +27,7 @@ timeout_s = 60
 [[step]]
 id = "the-command-line"
 kind = "run"
-type = '''cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat | tee cli.txt'''
+type = '''cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat > cli.txt && cat cli.txt'''
 exit = 0
 timeout_s = 60
 
@@ -41,21 +41,21 @@ timeout_s = 60
 [[step]]
 id = "two-tools"
 kind = "run"
-type = '''grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl | grep -v '"workout"''''
+type = '''grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl'''
 exit = 0
 timeout_s = 60
 
 [[step]]
 id = "the-same-text"
 kind = "run"
-type = '''cd demos/mcp/03 && printf "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt'''
+type = '''cd demos/mcp/03 && printf '%b' "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt'''
 exit = 0
 timeout_s = 60
 
 [[step]]
 id = "another-text-is-red"
 kind = "run"
-type = '''cd demos/mcp/03 && printf "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp -s - cli.txt'''
+type = '''cd demos/mcp/03 && printf '%b' "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt'''
 exit = 1
 timeout_s = 60
 

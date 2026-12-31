@@ -10,6 +10,9 @@ The server is the one of demo 03. The settings now have a rule for each tool:
 `deny`: `command(workout purge)` is there too. Without it the agent could type the same purge in
 the terminal, past the rule for the tool.
 
+The question is the only guard. The server deletes what is older than the date that it gets, also
+when that is every session, and keeps no copy. So read the date before you say yes.
+
 Then `purge` is switched off. `purge-off.json` is the list of servers with `"disabledTools":
 ["purge"]`. It takes the place of `.agents/mcp_config.json`:
 
