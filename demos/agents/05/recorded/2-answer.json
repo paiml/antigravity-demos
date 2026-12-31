@@ -1,0 +1,54 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "environment_id": "environment-1",
+  "id": "interaction-2",
+  "object": "interaction",
+  "previous_interaction_id": "interaction-1",
+  "status": "requires_action",
+  "steps": [
+    {
+      "call_id": "call-1",
+      "is_error": true,
+      "name": "workout_purge",
+      "result": {
+        "error": "tool \"workout_purge\" failed: This tool is not on the list. Nothing was run."
+      },
+      "type": "function_result"
+    },
+    {
+      "arguments": {
+        "exercise": "squat"
+      },
+      "id": "call-2",
+      "name": "workout_show",
+      "signature": "removed",
+      "type": "function_call"
+    }
+  ],
+  "usage": {
+    "cached_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 2784
+      }
+    ],
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 5135
+      }
+    ],
+    "output_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 20
+      }
+    ],
+    "total_cached_tokens": 2784,
+    "total_input_tokens": 5135,
+    "total_output_tokens": 20,
+    "total_thought_tokens": 56,
+    "total_tokens": 5211,
+    "total_tool_use_tokens": 0
+  }
+}

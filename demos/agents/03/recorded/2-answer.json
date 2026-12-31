@@ -1,0 +1,78 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "environment_id": "environment-1",
+  "id": "interaction-2",
+  "object": "interaction",
+  "previous_interaction_id": "interaction-1",
+  "status": "completed",
+  "steps": [
+    {
+      "summary": [
+        {
+          "text": "**Appending overhead press exercise**\n\nI am preparing to update `/workspace/plan.md` by adding the overhead press as the fourth line. Since I have the exact current contents of the file, I will efficiently append this new exercise to complete the workout routine before displaying the final file structure.\n\n",
+          "type": "text"
+        }
+      ],
+      "type": "thought"
+    },
+    {
+      "arguments": {
+        "Append": true,
+        "CodeContent": "overhead press\n",
+        "Description": "Append overhead press as the fourth line in /workspace/plan.md",
+        "Overwrite": false,
+        "TargetFile": "/workspace/plan.md"
+      },
+      "id": "call-2",
+      "name": "write_to_file",
+      "signature": "removed",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call-2",
+      "is_error": false,
+      "name": "write_to_file",
+      "result": "Created file file:///workspace/plan.md",
+      "type": "function_result"
+    },
+    {
+      "content": [
+        {
+          "text": "I added `overhead press` as the fourth line of [plan.md](file:///workspace/plan.md). Here is the full file:\n\n```markdown\nsquat\nbench press\ndeadlift\noverhead press\n```",
+          "type": "text"
+        }
+      ],
+      "type": "model_output"
+    },
+    {
+      "signature": "removed",
+      "type": "thought"
+    }
+  ],
+  "usage": {
+    "cached_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 7144
+      }
+    ],
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 11666
+      }
+    ],
+    "output_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 111
+      }
+    ],
+    "total_cached_tokens": 7144,
+    "total_input_tokens": 11666,
+    "total_output_tokens": 111,
+    "total_thought_tokens": 215,
+    "total_tokens": 11992,
+    "total_tool_use_tokens": 0
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "agent": "antigravity-preview-09-2026",
+  "agent_config": {
+    "max_total_tokens": 50000,
+    "type": "antigravity"
+  },
+  "environment": "environment-1",
+  "input": "Add a fourth line to /workspace/plan.md: overhead press. Then show the whole file.",
+  "previous_interaction_id": "interaction-1"
+}
