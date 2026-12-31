@@ -4,7 +4,7 @@
 //! is one, because the loop decides by it.
 
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 #[derive(Debug, Deserialize)]
 pub struct Answer {
@@ -40,11 +40,22 @@ pub struct Usage {
     pub total_tokens: u64,
 }
 
+/// The agent asks for a function.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Call {
+    pub id: String,
+    pub name: String,
+    pub arguments: Map<String, Value>,
+}
+
 /// What the agent did, in its order.
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(try_from = "Value")]
 pub enum Step {
     Text(String),
+    Call(Call),
+    /// The result of the call with this id.
+    Result(String),
     /// Any other step, by its type.
     Other(String),
 }
@@ -66,6 +77,14 @@ impl TryFrom<Value> for Step {
         let fault = |reason: String| format!("{kind}: {reason}");
         match kind {
             "model_output" => text(&step).map(Self::Text).map_err(fault),
+            "function_call" => {
+                let call = Call::deserialize(&step).map(Self::Call);
+                call.map_err(|e| fault(e.to_string()))
+            }
+            "function_result" => {
+                let id = step["call_id"].as_str().ok_or("no call_id".to_string());
+                id.map(|id| Self::Result(id.to_string())).map_err(fault)
+            }
             other => Ok(Self::Other(other.to_string())),
         }
     }
@@ -78,5 +97,20 @@ impl Answer {
     /// Not JSON, a field that is missing or has another type, or an unknown status.
     pub fn read(text: &str) -> Result<Self, String> {
         serde_json::from_str(text).map_err(|e| format!("not an answer: {e}"))
+    }
+
+    /// The calls that wait for us. The agent's own file tools are calls too, but the sandbox has
+    /// already run them: their result is among the steps.
+    #[must_use]
+    pub fn open_calls(&self) -> Vec<&Call> {
+        let done = |id: &str| {
+            let mut steps = self.steps.iter();
+            steps.any(|step| matches!(step, Step::Result(of) if of == id))
+        };
+        let calls = self.steps.iter().filter_map(|step| match step {
+            Step::Call(call) if !done(&call.id) => Some(call),
+            _ => None,
+        });
+        calls.collect()
     }
 }
