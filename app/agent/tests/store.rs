@@ -1,9 +1,10 @@
-//! A session in files: written and run again. All answers here are made up.
+//! A session in files: written, stripped and run again. All answers here are made up.
 
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 use workout_agent::store::{Record, Replay};
+use workout_agent::strip::strip;
 use workout_agent::transport::Transport;
 
 /// Always the same made-up answer.
@@ -79,4 +80,43 @@ fn no_session_is_written_over_another_one() {
     let mut record = Record::new(&mut same, &gone).expect("new");
     fs::remove_dir(&gone).expect("removed");
     assert!(record.send(&json!({})).is_err());
+    assert!(strip(&place.join("raw"), &place).is_err());
+}
+
+#[test]
+fn no_real_id_is_left_and_the_same_id_has_one_name() {
+    let place = session("strip");
+    let to = place.join("clean");
+    let told = strip(&place.join("raw"), &to).expect("stripped");
+    assert!(
+        told.contains("2-answer.json: 1 fields taken out account\n"),
+        "{told}"
+    );
+    let read = |name: &str| fs::read_to_string(to.join(name)).expect(name);
+    let files = [
+        "1-request.json",
+        "1-answer.json",
+        "2-request.json",
+        "2-answer.json",
+    ];
+    let all: String = files.into_iter().map(read).collect();
+    assert!(!all.contains("real-"), "{all}");
+    let first: Value = serde_json::from_str(&read("1-answer.json")).expect("json");
+    assert_eq!(first["id"], "interaction-1");
+    assert_eq!(first["steps"][1]["arguments"]["id"], "stays");
+    let second: Value = serde_json::from_str(&read("2-request.json")).expect("json");
+    assert_eq!(second["previous_interaction_id"], "interaction-1");
+    assert_eq!(second["environment"], "environment-1");
+    assert_eq!(second["input"][0]["call_id"], "call-1");
+    let request: Value = serde_json::from_str(&read("1-request.json")).expect("json");
+    assert_eq!(request["environment"], "remote");
+}
+
+#[test]
+fn a_folder_that_is_no_session_is_not_stripped() {
+    let place = place("none");
+    assert!(strip(&place, &place.join("a")).is_err());
+    fs::write(place.join("1-request.json"), "{").expect("file");
+    let fault = strip(&place, &place.join("b")).expect_err("not JSON");
+    assert!(fault.contains("1-request.json: "), "{fault}");
 }
