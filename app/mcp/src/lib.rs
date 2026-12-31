@@ -1,7 +1,8 @@
 //! A small server for the Model Context Protocol: one JSON message per line, in and out.
 //!
 //! It speaks version 2026-07-28, where each request names its version. A client that begins with
-//! `initialize`, as was done before, gets 2025-11-25. It offers tools and nothing else.
+//! `initialize`, as was done before, gets 2025-11-25, and answers without the fields of the later
+//! version. It offers tools and nothing else.
 
 pub mod message;
 mod tool;
@@ -15,12 +16,19 @@ pub use tool::{Tool, one};
 pub const VERSION: &str = "2026-07-28";
 pub const VERSION_BEFORE: &str = "2025-11-25";
 
+/// How far a client is that begins with `initialize`.
+#[derive(PartialEq, Eq)]
+enum Before {
+    No,
+    Offered,
+    Taken,
+}
+
 pub struct Server {
     pub name: &'static str,
     pub version: &'static str,
     pub tools: Vec<Tool>,
-    /// Whether the client began with `initialize`. Then its requests name no version.
-    pub initialized: bool,
+    before: Before,
 }
 
 impl Server {
@@ -30,7 +38,7 @@ impl Server {
             name,
             version,
             tools,
-            initialized: false,
+            before: Before::No,
         }
     }
 
@@ -54,39 +62,79 @@ impl Server {
             Ok(request) => request,
             Err((id, problem)) => return Some(problem.reply(id.as_ref())),
         };
-        let id = request.id.as_ref()?;
+        let Some(id) = &request.id else {
+            self.hear(&request.method);
+            return None;
+        };
         Some(match self.handle(&request) {
-            Ok(result) => message::reply(id, &self.signed(result)),
+            Ok(result) => message::reply(id, &result),
             Err(problem) => problem.reply(Some(id)),
         })
     }
 
-    fn handle(&mut self, request: &Request) -> Outcome {
-        if request.method == "initialize" {
-            self.initialized = true;
-            return Ok(
-                json!({"protocolVersion": VERSION_BEFORE, "capabilities": {"tools": {}},
-                "serverInfo": self.info()}),
-            );
+    /// The client takes the version that it was offered: from here on its requests need name none.
+    fn hear(&mut self, notification: &str) {
+        if self.before == Before::Offered && notification == "notifications/initialized" {
+            self.before = Before::Taken;
         }
-        if self.initialized && request.method == "ping" {
-            return Ok(json!({}));
-        }
-        if !self.initialized {
-            request.fits_version()?;
-        }
-        self.run(request)
     }
 
-    fn run(&self, request: &Request) -> Outcome {
+    /// A request that names a version is held to it, also after `initialize`.
+    fn handle(&mut self, request: &Request) -> Outcome {
+        if request.method == "initialize" {
+            return self.offer(request);
+        }
+        if request.names_version() || self.before == Before::No {
+            return self.now(request);
+        }
+        if request.method == "ping" {
+            return Ok(json!({}));
+        }
+        if self.before == Before::Offered {
+            let text = "the handshake is not done: send notifications/initialized first";
+            return Err(Problem::new(-32600, text));
+        }
+        self.run(request, "ping, tools/list or tools/call")
+    }
+
+    /// Answer `initialize` with the one version that has it, whichever the client asked for: it
+    /// takes that one, or it leaves.
+    fn offer(&mut self, request: &Request) -> Outcome {
+        request.opens()?;
+        self.before = Before::Offered;
+        Ok(
+            json!({"protocolVersion": VERSION_BEFORE, "capabilities": {"tools": {}},
+            "serverInfo": self.info()}),
+        )
+    }
+
+    /// A result of 2026-07-28 says that it is whole, which server it is from, and, if it is about
+    /// the server itself, how long it may be kept.
+    fn now(&self, request: &Request) -> Outcome {
+        request.fits_version()?;
+        let mut result = match request.method.as_str() {
+            "server/discover" => {
+                json!({"supportedVersions": [VERSION], "capabilities": {"tools": {}}})
+            }
+            _ => self.run(request, "server/discover, tools/list or tools/call")?,
+        };
+        if request.method != "tools/call" {
+            result["ttlMs"] = json!(0);
+            result["cacheScope"] = json!("private");
+        }
+        result["resultType"] = json!("complete");
+        result["_meta"] = json!({"io.modelcontextprotocol/serverInfo": self.info()});
+        Ok(result)
+    }
+
+    /// What both versions have. `methods` are those that this client can send.
+    fn run(&self, request: &Request, methods: &str) -> Outcome {
         match request.method.as_str() {
-            "server/discover" => Ok(json!({"supportedVersions": [VERSION],
-                "capabilities": {"tools": {}}, "ttlMs": 0, "cacheScope": "private"})),
             "tools/list" => Ok(self.list()),
             "tools/call" => self.call(&request.params),
             other => Err(Problem::new(
                 -32601,
-                format!("no method {other}: send server/discover, tools/list or tools/call"),
+                format!("no method {other}: send {methods}"),
             )),
         }
     }
@@ -95,16 +143,9 @@ impl Server {
         json!({"name": self.name, "version": self.version})
     }
 
-    /// Every result says that it is whole, and which server it is from.
-    fn signed(&self, mut result: Value) -> Value {
-        result["resultType"] = json!("complete");
-        result["_meta"] = json!({"io.modelcontextprotocol/serverInfo": self.info()});
-        result
-    }
-
     fn list(&self) -> Value {
         let tools: Vec<Value> = self.tools.iter().map(Tool::describe).collect();
-        json!({"tools": tools, "ttlMs": 0, "cacheScope": "private"})
+        json!({"tools": tools})
     }
 
     /// Call a tool. What the tool refuses is a result too: the agent reads it and can do better.

@@ -101,12 +101,32 @@ impl Request {
         })
     }
 
+    /// Whether the request says in which version it is. Only 2026-07-28 and later have this.
+    pub fn names_version(&self) -> bool {
+        self.params["_meta"].get(VERSION_KEY).is_some()
+    }
+
+    /// Whether `initialize` has the parameters that 2025-11-25 asks for.
+    pub fn opens(&self) -> Result<(), Problem> {
+        let (sent, client) = (&self.params, &self.params["clientInfo"]);
+        let texts = [
+            &sent["protocolVersion"],
+            &client["name"],
+            &client["version"],
+        ];
+        if texts.into_iter().all(Value::is_string) && sent["capabilities"].is_object() {
+            return Ok(());
+        }
+        let text = "send protocolVersion, capabilities, and clientInfo with a name and a version";
+        Err(Problem::new(-32602, text))
+    }
+
     /// Whether the request names the version that is spoken here, and what the client can do.
     pub fn fits_version(&self) -> Result<(), Problem> {
         let meta = &self.params["_meta"];
         let Some(asked) = meta[VERSION_KEY].as_str() else {
             let text = format!(
-                "no version: send {VERSION_KEY} {VERSION:?} in params._meta, or initialize"
+                "no version: send {VERSION_KEY} {VERSION:?} in params._meta, or begin with initialize"
             );
             return Err(Problem::new(-32602, text));
         };
