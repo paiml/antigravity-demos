@@ -1,0 +1,79 @@
+diff --git a/demos/mcp/02/src/lib.rs b/demos/mcp/02/src/lib.rs
+index a667545..b2b019a 100644
+--- a/demos/mcp/02/src/lib.rs
++++ b/demos/mcp/02/src/lib.rs
+@@ -1,11 +1,69 @@
+ //! A server that says which plates go on a bar of 20 kg.
+-//!
+-//! A tool is a name, a description, an input and a function. `app/mcp/src/units.rs` has one to
+-//! look at. The tests in `tests/server.rs` say which tool is missing here.
+ 
+-use workout_mcp::Server;
++use serde_json::{Value, json};
++use workout_mcp::{Server, Tool, one};
++
++/// Each plate in quarter-kilograms (0.25 kg) and its label, heaviest first.
++const PLATES: [(u32, &str); 7] = [
++    (100, "25"),
++    (80, "20"),
++    (60, "15"),
++    (40, "10"),
++    (20, "5"),
++    (10, "2.5"),
++    (5, "1.25"),
++];
++
++const WRONG_WEIGHT: &str = "send a weight from 20 to 500 in steps of 2.5, such as 100";
++
++/// Parse a total weight in kilograms (20 to 500 in steps of 2.5) into half-kilograms.
++fn parse_halves(kilos: &str) -> Result<u32, String> {
++    let weight: f64 = kilos
++        .trim()
++        .parse()
++        .map_err(|_| WRONG_WEIGHT.to_owned())?;
++    if !weight.is_finite() || !(20.0..=500.0).contains(&weight) {
++        return Err(WRONG_WEIGHT.to_owned());
++    }
++    let halves = weight * 2.0;
++    if halves.fract() != 0.0 {
++        return Err(WRONG_WEIGHT.to_owned());
++    }
++    let halves = halves as u32;
++    if !halves.is_multiple_of(5) {
++        return Err(WRONG_WEIGHT.to_owned());
++    }
++    Ok(halves)
++}
++
++fn plates_per_side(sent: &Value) -> Result<String, String> {
++    let kilos = one(sent, "kilos", "100")?;
++    let halves = parse_halves(kilos)?;
++    let mut left = halves - 40;
++    if left == 0 {
++        return Ok("the bar alone".to_owned());
++    }
++    let mut used = Vec::new();
++    for (quarter_kg, label) in PLATES {
++        while left >= quarter_kg {
++            used.push(label);
++            left -= quarter_kg;
++        }
++    }
++    Ok(used.join(" + "))
++}
+ 
+ #[must_use]
+ pub fn server() -> Server {
+-    Server::new("plates", env!("CARGO_PKG_VERSION"), vec![])
++    let tool = Tool {
++        name: "plates_per_side",
++        description: "Say which plates go on each side of a 20 kg bar for a total weight in kilograms.",
++        input: (
++            "kilos",
++            json!({"type": "string", "description": "Total weight of the bar with its plates, from 20 to 500 in steps of 2.5, such as 100"}),
++        ),
++        deletes: false,
++        call: Box::new(plates_per_side),
++    };
++    Server::new("plates", env!("CARGO_PKG_VERSION"), vec![tool])
+ }

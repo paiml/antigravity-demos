@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "units": {
+      "command": "units",
+      "disabled": false
+    }
+  }
+}

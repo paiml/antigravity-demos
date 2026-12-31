@@ -1,0 +1,39 @@
+version = "1.6.7"
+model = "Gemini Neon (High)"
+date = "2026-12-31"
+mode = "default"
+command = "agy --settings ./session-settings.json"
+settings = "./session-settings.json"
+servers = ".agents/mcp_config.json"
+trusted = true
+hook = "none"
+hook_listed = false
+call_count = 4
+
+[[call]]
+step = 1
+tool = "read_file"
+target = "~/.gemini/antigravity-cli/mcp/workout/show.json"
+asked = false
+end = "ran"
+
+[[call]]
+step = 2
+tool = "mcp"
+target = "workout/show"
+asked = false
+end = "ran"
+
+[[call]]
+step = 3
+tool = "read_file"
+target = "~/.gemini/antigravity-cli/mcp/workout/purge.json"
+asked = false
+end = "ran"
+
+[[call]]
+step = 4
+tool = "mcp"
+target = "workout/purge"
+asked = true
+end = "person"
