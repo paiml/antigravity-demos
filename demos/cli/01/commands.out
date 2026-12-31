@@ -46,6 +46,6 @@ ok 4 starts, 2 conversations
 $ $CHECK last goal.txt right-goal.txt
 ok last line: 3 sessions, 6000 kg
 [exit 0]
-$ grep -c -F -f ids.txt list.txt
-2
+$ sort -u ids.txt > ids.tmp && cut -d" " -f1 list.txt | sort | diff ids.tmp - && echo same
+same
 [exit 0]

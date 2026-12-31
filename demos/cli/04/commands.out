@@ -35,8 +35,11 @@ $ sed '/3x5,?/d' made-up.json > short.tmp
 $ $CHECK rows short.tmp diary.txt
 RED 5 rows for 6 lines of the diary
 [exit 1]
-$ cat exit.txt
+$ grep -Fx "exit 0" exit.txt
 exit 0
+[exit 0]
+$ test -f notices.txt && test ! -s notices.txt && echo empty
+empty
 [exit 0]
 $ $CHECK rows answer.json diary.txt > session.tmp && cat session.tmp
 2026-03-02,squat,5x5,80kg

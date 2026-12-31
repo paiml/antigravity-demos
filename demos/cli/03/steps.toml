@@ -69,7 +69,14 @@ timeout_s = 60
 [[step]]
 id = "session-exit"
 kind = "run"
-type = '''cat exit.txt'''
+type = '''grep -Fx "exit 0" exit.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-no-notices"
+kind = "run"
+type = '''test -f notices.txt && test ! -s notices.txt && echo empty'''
 exit = 0
 timeout_s = 60
 

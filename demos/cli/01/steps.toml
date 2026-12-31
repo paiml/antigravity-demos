@@ -125,6 +125,6 @@ timeout_s = 60
 [[step]]
 id = "session-list"
 kind = "run"
-type = '''grep -c -F -f ids.txt list.txt'''
+type = '''sort -u ids.txt > ids.tmp && cut -d" " -f1 list.txt | sort | diff ids.tmp - && echo same'''
 exit = 0
 timeout_s = 60

@@ -16,8 +16,11 @@ $ sed 's/5502.5/5552.5/' made-up-answer.txt > answer.tmp
 $ $CHECK last answer.tmp week.tmp
 ok last line: 3 sessions, 5552.5 kg moved
 [exit 0]
-$ cat exit.txt
+$ grep -Fx "exit 0" exit.txt
 exit 0
+[exit 0]
+$ test -f notices.txt && test ! -s notices.txt && echo empty
+empty
 [exit 0]
 $ cat answer.txt
 Between 2026-03-09 and 2026-03-15 in [log.csv](file:///work/antigravity-demos/demos/cli/02/log.csv), you completed three training sessions covering squats, bench press, and deadlifts. Squats on March 9 accounted for 2062.5 kg (5×5 at 82.5 kg), bench press on March 11 added 1840.0 kg (4×8 at 57.5 kg), and deadlifts on March 13 contributed 1650.0 kg (3×5 at 110 kg). Overall, you logged steady volume across all three compound lifts for the week, excluding the earlier March 2 squat entry.

@@ -22,8 +22,11 @@ $ sed '2i "finished_reason": "print_timeout",' made-up.json > cut.tmp
 $ $CHECK answer cut.tmp week.tmp
 RED finished_reason: "print_timeout"
 [exit 1]
-$ cat exit.txt
+$ grep -Fx "exit 0" exit.txt
 exit 0
+[exit 0]
+$ test -f notices.txt && test ! -s notices.txt && echo empty
+empty
 [exit 0]
 $ $CHECK answer answer.json week.tmp
 ok answer

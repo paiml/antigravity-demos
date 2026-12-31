@@ -56,7 +56,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 [exit 0]
 $ git checkout -q -- src/lib.rs
 [exit 0]
-$ cat exit.txt
+$ grep -Fx "exit 0" exit.txt
 exit 0
 [exit 0]
 $ git checkout -q -- src/lib.rs

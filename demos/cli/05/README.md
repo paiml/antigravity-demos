@@ -20,6 +20,6 @@ No secret is in this folder; the machine must be logged in before.
   refused action, after an answer that only claims success, after a change to the tests, and
   after a new file, staged or ignored. It is green after a repair.
 - **The session** ran on 31 December 2026 with `agy` 1.6.7 and Gemini Neon (High): the whole step, no question, exit 0. `session-lib.rs` is the
-  library as the agent left it and `session-answer.json` what it printed. There was no notice. Here the
-  step runs again with both put in place, so the tests judge the real repair each time.
+  library as the agent left it and `session-answer.json` what it printed. The run gave no notice; that file is not here,
+  because the step writes it anew. Here the step runs again with both put in place, so the tests judge the real repair each time.
 - The stand-ins and the files named `made-up` are made up and only show that the step works.
