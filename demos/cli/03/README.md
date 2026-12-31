@@ -12,6 +12,8 @@ A schema can ask for a number. It cannot ask for the right one. So a small Rust 
 
 ## Which half proves what
 
+- **The schema** is held against what the tool prints, so a field that the tool has and the schema
+  does not ask for is red before a prompt is sent.
 - **The check**: the run came to its end, nothing was refused, and each field is what the tool
   prints. It names every field that is wrong, missing or unknown, not only the first.
 - **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.

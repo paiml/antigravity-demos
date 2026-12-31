@@ -18,9 +18,23 @@ exit = 0
 timeout_s = 300
 
 [[step]]
+id = "the-schema-fits-the-rows"
+kind = "run"
+type = '''$CHECK schema rows.schema.json made-up.json'''
+exit = 0
+timeout_s = 60
+
+[[step]]
 id = "one-row-for-each-line"
 kind = "run"
-type = '''$CHECK rows made-up.json diary.txt > rows.tmp; cat rows.tmp'''
+type = '''$CHECK rows made-up.json diary.txt > rows.tmp && cat rows.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "line-4-lacks-only-its-weight"
+kind = "run"
+type = '''sed -n 4p rows.tmp | grep -Fx '2026-03-11,deadlift,3x5,?''''
 exit = 0
 timeout_s = 60
 

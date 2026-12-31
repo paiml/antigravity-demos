@@ -20,7 +20,14 @@ timeout_s = 300
 [[step]]
 id = "the-tool-says"
 kind = "run"
-type = '''WORKOUT_FILE=log.csv ../../../../../demos-build/debug/workout week --of 2026-03-09 --json | tee week.tmp'''
+type = '''WORKOUT_FILE=log.csv ../../../../../demos-build/debug/workout week --of 2026-03-09 --json > week.tmp && cat week.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-schema-fits-the-tool"
+kind = "run"
+type = '''$CHECK schema week.schema.json week.tmp'''
 exit = 0
 timeout_s = 60
 

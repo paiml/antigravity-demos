@@ -15,6 +15,7 @@ The diary is part of the prompt. With `-p` and a text, `agy` does not read what 
 ## Which half proves what
 
 - **The check**: there is one row for each line, so line 4 of the import is line 4 of the diary.
+  Line 4 must be the deadlift of 11 March, with a `?` where the weight would be.
   Then the data file must be `right.csv`, which was written by hand from the diary. A guessed weight
   gets through the import without a word; this comparison is what finds it.
 - **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.
