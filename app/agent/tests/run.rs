@@ -42,11 +42,7 @@ fn go(
         answers,
         seen: Vec::new(),
     };
-    let work = Work {
-        first: &first,
-        then,
-        log,
-    };
+    let work = Work::new(first, then, log).expect("an object");
     (run(&work, limits, &mut script), script.seen)
 }
 
@@ -89,6 +85,23 @@ fn the_second_call_names_the_first_one_and_its_sandbox() {
     other["environment_id"] = json!("another");
     let (told, _) = go(vec![says("1", "a"), other], Some("more"), LIMITS);
     assert!(told.expect_err("red").ends_with("round 2: another sandbox"));
+}
+
+/// Without a sandbox, the field is not there: `null` would be a third thing.
+#[test]
+fn an_answer_without_a_sandbox_gives_a_request_without_one() {
+    let mut bare = says("1", "a");
+    bare.as_object_mut()
+        .expect("object")
+        .remove("environment_id");
+    let (told, seen) = go(vec![bare.clone(), bare], Some("more"), LIMITS);
+    assert!(told.is_ok(), "{told:?}");
+    assert_eq!(seen[0]["environment"], "remote");
+    assert_eq!(seen[1].get("environment"), None);
+    for first in [json!([]), json!("hello"), json!(null)] {
+        let fault = Work::new(first, None, "log.csv").err();
+        assert_eq!(fault.as_deref(), Some("the request is not a JSON object"));
+    }
 }
 
 #[test]

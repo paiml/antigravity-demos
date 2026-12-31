@@ -4,7 +4,7 @@ use crate::answer::{Answer, Status};
 use crate::tell;
 use crate::tools;
 use crate::transport::Transport;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::fmt::Write;
 
 /// Where the loop stops, whatever the agent still wants. The tokens are counted after each round,
@@ -21,9 +21,32 @@ pub const LIMITS: Limits = Limits {
 
 /// The work: the first request, what the person says after it, and the training log.
 pub struct Work<'a> {
-    pub first: &'a Value,
-    pub then: Option<&'a str>,
-    pub log: &'a str,
+    first: Map<String, Value>,
+    then: Option<&'a str>,
+    log: &'a str,
+}
+
+impl<'a> Work<'a> {
+    /// # Errors
+    /// A request that is no JSON object. The API would refuse it, and we could not go on from it.
+    pub fn new(first: Value, then: Option<&'a str>, log: &'a str) -> Result<Self, String> {
+        match first {
+            Value::Object(first) => Ok(Self { first, then, log }),
+            _ => Err("the request is not a JSON object".to_string()),
+        }
+    }
+
+    /// The request after `answer`. It names the talk and the sandbox, if there is one. The API wants
+    /// the same tools again.
+    fn follow(&self, answer: &Answer, input: Value) -> Value {
+        let mut request = self.first.clone();
+        request.remove("environment");
+        let sandbox = answer.environment_id.iter();
+        request.extend(sandbox.map(|id| ("environment".to_string(), json!(id))));
+        request.insert("input".to_string(), input);
+        request.insert("previous_interaction_id".to_string(), json!(answer.id));
+        Value::Object(request)
+    }
 }
 
 /// What we send next: the results of the open calls, or what the person says. Nothing means the end.
@@ -38,15 +61,6 @@ fn next(answer: &Answer, then: &mut Option<&str>, log: &str) -> Result<Option<Va
     }
 }
 
-/// The request after `answer`. It names the talk and the sandbox. The API wants the same tools again.
-fn follow(first: &Value, answer: &Answer, input: Value) -> Value {
-    let mut request = first.clone();
-    request["input"] = input;
-    request["previous_interaction_id"] = json!(answer.id);
-    request["environment"] = json!(answer.environment_id);
-    request
-}
-
 /// Work with the agent to the end. Gives what happened, round by round.
 ///
 /// # Errors
@@ -54,7 +68,7 @@ fn follow(first: &Value, answer: &Answer, input: Value) -> Value {
 /// end, or another sandbox than in the first round.
 pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String, String> {
     let (mut told, mut tokens, mut then) = (String::new(), 0, work.then);
-    let (mut request, mut sandbox) = (work.first.clone(), None);
+    let (mut request, mut sandbox) = (Value::Object(work.first.clone()), None);
     for round in 1..=limits.rounds {
         let stop = |told: &str, reason: String| format!("{told}round {round}: {reason}");
         let answer = by.send(&request).and_then(|text| Answer::read(&text));
@@ -77,7 +91,7 @@ pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String
                 format!("{tokens} tokens, the limit is reached"),
             ));
         }
-        request = follow(work.first, &answer, input);
+        request = work.follow(&answer, input);
     }
     Err(format!(
         "{told}{} rounds, the limit is reached",

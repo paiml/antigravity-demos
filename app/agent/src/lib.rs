@@ -35,13 +35,13 @@ fn read(file: &str) -> Result<String, String> {
 
 /// Run the loop on the request in `file`.
 fn work(file: &str, then: &[&str], log: &str, by: &mut dyn Transport) -> Result<String, String> {
-    let first = &store::json(Path::new(file))?;
+    let first = store::json(Path::new(file))?;
     let then = match then {
         [] => None,
         ["--then", text] => Some(*text),
         _ => return Err(USAGE.to_string()),
     };
-    run::run(&Work { first, then, log }, LIMITS, by)
+    run::run(&Work::new(first, then, log)?, LIMITS, by)
 }
 
 /// Do what the words say. Gives the text to print.
