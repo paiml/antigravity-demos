@@ -1,0 +1,18 @@
+{
+  "conversation_id": "made-up",
+  "status": "SUCCESS",
+  "response": "Made up for the check. No agent wrote this.",
+  "duration_seconds": 1.0,
+  "num_turns": 1,
+  "usage": { "total_tokens": 1 },
+  "structured_output": {
+    "rows": [
+      "2026-03-02,squat,5x5,80kg",
+      "2026-03-04,bench-press,5x5,60kg",
+      "2026-03-09,squat,5x5,82.5kg",
+      "2026-03-11,deadlift,3x5,?",
+      "2026-03-13,bench-press,4x8,57.5kg",
+      "2026-03-14,row,3x10,100lb"
+    ]
+  }
+}

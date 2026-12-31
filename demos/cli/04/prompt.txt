@@ -1,0 +1,2 @@
+Below is a training diary. Turn each line into one row, in the same order, in this form: date,exercise,SETSxREPS,WEIGHT. Example: 2026-01-31,squat,5x5,80kg. The year is 2026. Dates in numbers are day.month. The exercises are squat, bench-press, deadlift and row. The unit is kg, or lb where the line says so. If a line does not say a value, write ? in its place. Never guess. Leave no line out. Read no file and run no command.
+
