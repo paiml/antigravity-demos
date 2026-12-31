@@ -24,7 +24,11 @@ impl Transport for Script {
 }
 
 /// Run the loop on `answers`. Gives what it told, and the requests it made.
-fn go(answers: Vec<Value>, limits: Limits) -> (Result<String, String>, Vec<Value>) {
+fn go(
+    answers: Vec<Value>,
+    then: Option<&str>,
+    limits: Limits,
+) -> (Result<String, String>, Vec<Value>) {
     let first = json!({"agent": "a", "input": "hello", "tools": ["t"], "environment": "remote"});
     let thread = std::thread::current(); // named after the test, so each test has its own log
     let log = format!(
@@ -38,7 +42,11 @@ fn go(answers: Vec<Value>, limits: Limits) -> (Result<String, String>, Vec<Value
         answers,
         seen: Vec::new(),
     };
-    let work = Work { first: &first, log };
+    let work = Work {
+        first: &first,
+        then,
+        log,
+    };
     (run(&work, limits, &mut script), script.seen)
 }
 
@@ -49,7 +57,7 @@ fn purge_is_refused_and_the_agent_goes_on() {
         asks("2", "workout_show", &json!({"exercise": "squat"})),
         says("3", "One session."),
     ];
-    let (told, seen) = go(answers, LIMITS);
+    let (told, seen) = go(answers, None, LIMITS);
     let told = told.expect("the end");
     assert!(told.starts_with(
         "round 1: RequiresAction, 100 tokens\n  asks workout_purge {\"before\":\"2026-12-31\"}\n  \
@@ -67,9 +75,26 @@ fn purge_is_refused_and_the_agent_goes_on() {
 }
 
 #[test]
+fn the_second_call_names_the_first_one_and_its_sandbox() {
+    let (told, seen) = go(vec![says("1", "a"), says("2", "b")], Some("more"), LIMITS);
+    assert!(
+        told.expect("the end")
+            .contains("  says a\n  we say more\nround 2: ")
+    );
+    assert_eq!(seen[0].get("previous_interaction_id"), None);
+    assert_eq!(seen[1]["previous_interaction_id"], "1");
+    assert_eq!(seen[1]["environment"], "made-up-box");
+    assert_eq!(seen[1]["input"], "more");
+    let mut other = says("2", "b");
+    other["environment_id"] = json!("another");
+    let (told, _) = go(vec![says("1", "a"), other], Some("more"), LIMITS);
+    assert!(told.expect_err("red").ends_with("round 2: another sandbox"));
+}
+
+#[test]
 fn an_agent_that_never_stops_is_stopped() {
     let forever = || vec![asks("1", "workout_show", &json!({"exercise": "squat"})); 9];
-    let (told, seen) = go(forever(), LIMITS);
+    let (told, seen) = go(forever(), None, LIMITS);
     assert!(
         told.expect_err("red")
             .ends_with("\n5 rounds, the limit is reached")
@@ -79,7 +104,7 @@ fn an_agent_that_never_stops_is_stopped() {
         rounds: 5,
         tokens: 200,
     };
-    let (told, seen) = go(forever(), few);
+    let (told, seen) = go(forever(), None, few);
     assert!(
         told.expect_err("red")
             .ends_with("round 2: 200 tokens, the limit is reached")
@@ -110,9 +135,11 @@ fn any_other_status_ends_the_work() {
         ),
         (json!({}), "round 1: not an answer: "),
     ] {
-        let (told, seen) = go(vec![wrong], LIMITS);
+        let (told, seen) = go(vec![wrong], None, LIMITS);
         let told = told.expect_err(says);
         assert!(told.contains(says), "{told}");
         assert_eq!(seen.len(), 1);
     }
+    let (told, _) = go(vec![], None, LIMITS);
+    assert_eq!(told, Err("round 1: no answer".to_string()));
 }
