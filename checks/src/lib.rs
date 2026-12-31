@@ -1,5 +1,6 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod answer;
 pub mod attempt;
 pub mod contracts;
 pub mod demos;
@@ -18,7 +19,7 @@ use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
     | hook <folder> <command> | try <settings> <command> \
-    | session <record> <call>...";
+    | session <record> <call>... | ended <answer>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -39,6 +40,14 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
         }
         ["try", settings, line] => attempt::check(root, settings, line),
         ["session", record, calls @ ..] => session::check(root, record, calls),
+        _ => print_mode(root, args),
+    }
+}
+
+/// What one run without the interface left behind.
+fn print_mode(root: &Path, args: &[&str]) -> Result<String, String> {
+    match args {
+        ["ended", file] => answer::ended(root, file),
         _ => Err(USAGE.to_string()),
     }
 }
