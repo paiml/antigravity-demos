@@ -18,7 +18,7 @@ round 2: Completed, 11992 tokens
   overhead press
   ```
 [exit 0]
-$ sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -e squat -e 'overhead press'
+$ sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -x -E ' *(squat|bench press|deadlift|overhead press)'
 4
 [exit 0]
 $ grep -e '"environment"' -e '"previous_interaction_id"' demos/agents/03/recorded/2-request.json

@@ -4,7 +4,7 @@ One POST to the Interactions API, then its answer field by field.
 
 ```text
 printf 'x-goog-api-key: %s\n' "$GEMINI_API_KEY" | curl -sS --fail-with-body --max-time 900 \
-  -H @- -H 'Content-Type: application/json' --data-binary @request.json -o raw/1-answer.json \
+  -H @- -H 'Content-Type: application/json' --data-binary @request.json --create-dirs -o raw/1-answer.json \
   https://generativelanguage.googleapis.com/v1beta/interactions
 workout-agent read raw/1-answer.json
 ```

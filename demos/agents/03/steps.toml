@@ -34,7 +34,7 @@ timeout_s = 300
 [[step]]
 id = "all-four-lines-are-in-the-answer"
 kind = "run"
-type = '''sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -e squat -e 'overhead press''''
+type = '''sed -n '/^round 2/,$p' demos/agents/03/talk.log | grep -c -x -E ' *(squat|bench press|deadlift|overhead press)''''
 exit = 0
 timeout_s = 300
 
