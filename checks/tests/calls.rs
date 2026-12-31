@@ -5,7 +5,7 @@ use std::path::Path;
 
 const SERVERS: &str = r#"{ "mcpServers": { "workout": { "command": "workout", "args": ["mcp"], "disabledTools": ["week"] } } }"#;
 const SETTINGS: &str = r#"{ "agentMode": "", "toolPermission": "request-review", "enableTerminalSandbox": false,
-  "permissions": { "allow": ["mcp(workout/show)"], "deny": ["mcp(workout/best)"] } }"#;
+  "permissions": { "allow": ["mcp(workout/show)"], "deny": ["mcp(workout/best)", "mcp(workout/week)"] } }"#;
 const HEAD: &str = r#"version = "1.6.7"
 model = "some model"
 date = "2026-12-31"
@@ -105,5 +105,34 @@ fn a_call_that_must_not_be_there_is_red() {
     assert_eq!(
         fault,
         Err("in the record: mcp:ran:workout/purge".to_string())
+    );
+}
+
+#[test]
+fn a_slip_in_what_to_look_for_is_red() {
+    for line in [
+        "",
+        "mcp",
+        "mcp:ran",
+        "mcp:ran:",
+        "mcp:ran: purge",
+        "mcp:runs:purge",
+        "mpc:ran:purge",
+        "Mcp:ran:purge",
+    ] {
+        for line in [line.to_string(), format!("no {line}")] {
+            let fault = look("show", false, "ran", &line).expect_err(&line);
+            assert!(fault.contains("not <tool>:<end>:<text>"), "{line}: {fault}");
+        }
+    }
+}
+
+#[test]
+fn a_record_without_a_call_is_red() {
+    let head = HEAD.replace("call_count = 1", "call_count = 0\ncall = []");
+    let fault = look_at(&head, "no mcp:ran:purge");
+    assert_eq!(
+        fault,
+        Err("wrong or missing: a call, or its number".to_string())
     );
 }

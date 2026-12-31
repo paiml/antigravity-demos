@@ -7,6 +7,7 @@ use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
 use crate::servers::{self, Servers};
 use crate::settings::{self, Mode, Said, Settings, ToolPermission};
+use serde::de::DeserializeOwned;
 use std::fs;
 use std::path::Path;
 
@@ -55,10 +56,10 @@ fn starts_with_settings(record: &Record) -> bool {
     matches!(start, Some("agy --settings " | "agy --sandbox --settings "))
 }
 
-/// Whether the calls are numbered from 1 without a gap, and are as many as the recording has.
+/// Whether there are calls, numbered from 1 without a gap, and as many as the recording has.
 fn whole(record: &Record) -> bool {
     let steps = record.calls.iter().map(|c| c.step);
-    steps.eq(1..=record.call_count)
+    record.call_count > 0 && steps.eq(1..=record.call_count)
 }
 
 /// The parts of the record that are not calls.
@@ -132,12 +133,13 @@ fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
     }
 }
 
-/// What the rules say to one call. They are not reached when the hook denies.
+/// What the rules say to one call. They are not reached when the hook denies, or when the tool is
+/// not offered.
 fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
     if call.tool == Tool::RunCommand && call.end != End::Hook {
         return settings.said(&call.target);
     }
-    if call.tool == Tool::Mcp {
+    if call.tool == Tool::Mcp && call.end != End::Off {
         return Ok(settings.said_to_tool(&call.target));
     }
     Ok(Said::Nothing)
@@ -272,31 +274,54 @@ fn hook_agrees(call: &Call, record: &Record, folder: &Path) -> Result<(), String
     fits.then_some(()).ok_or_else(not)
 }
 
-/// Whether `call` is `wanted`: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
-fn is(call: &Call, wanted: &str) -> bool {
-    let mut parts = wanted.splitn(3, ':');
-    let mut next = || parts.next().unwrap_or_default();
-    let (tool, end, text) = (next().replace('_', ""), next(), next());
-    let named = |name: String, wanted: &str| name.to_lowercase() == wanted;
-    named(format!("{:?}", call.tool), &tool)
-        && (end.is_empty() || named(format!("{:?}", call.end), end))
-        && !text.is_empty()
-        && call.target.contains(text)
+/// A call to look for: `<tool>:<end>:<a part of the target>`. Without an end, any will do.
+struct Wanted<'a> {
+    tool: Tool,
+    end: Option<End>,
+    text: &'a str,
 }
 
-/// Look for each call in `wanted`, in order. With `no ` in front, the record must not have it.
-fn look_for(calls: &[Call], wanted: &[&str]) -> Result<(), String> {
+/// The tool or the end that has this name in a record.
+fn named<T: DeserializeOwned>(name: &str) -> Option<T> {
+    serde_json::from_value(name.into()).ok()
+}
+
+/// Read what to look for. A slip in it would look like a call that is not there.
+fn wanted(line: &str) -> Option<Wanted<'_>> {
+    let (tool, rest) = line.split_once(':')?;
+    let (end, text) = rest.split_once(':')?;
+    let end = match end {
+        "" => None,
+        end => Some(named(end)?),
+    };
+    let tool = named(tool)?;
+    (!text.is_empty() && text.trim() == text).then_some(Wanted { tool, end, text })
+}
+
+impl Wanted<'_> {
+    fn is(&self, call: &Call) -> bool {
+        self.tool == call.tool
+            && self.end.is_none_or(|end| end == call.end)
+            && call.target.contains(self.text)
+    }
+}
+
+/// Look for each call in `lines`, in order. With `no ` in front, the record must not have it.
+fn look_for(calls: &[Call], lines: &[&str]) -> Result<(), String> {
     let mut rest = calls.iter();
-    for text in wanted {
-        if let Some(none) = text.strip_prefix("no ") {
-            if calls.iter().any(|c| is(c, none)) {
-                return Err(format!("in the record: {none}"));
+    for line in lines {
+        let none = line.strip_prefix("no ");
+        let text = none.unwrap_or(line);
+        let wanted = wanted(text).ok_or_else(|| format!("not <tool>:<end>:<text>: {text}"))?;
+        if none.is_some() {
+            if calls.iter().any(|c| wanted.is(c)) {
+                return Err(format!("in the record: {text}"));
             }
-        } else if !rest.any(|c| is(c, text)) {
+        } else if !rest.any(|c| wanted.is(c)) {
             return Err(format!("not in the record: {text}"));
         }
     }
-    if wanted.is_empty() {
+    if lines.is_empty() {
         return Err("no call to look for".to_string());
     }
     Ok(())
