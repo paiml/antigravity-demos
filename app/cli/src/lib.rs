@@ -73,13 +73,23 @@ pub fn run(words: &[String], file: &str) -> Answer {
     command(&words[1..], file)
 }
 
-/// The log in the data file; a file that is not there yet is an empty log.
-fn load(file: &str) -> Result<Log, Fault> {
+/// The log in the data file, or nothing if there is no such file.
+fn read_log(file: &str) -> Result<Option<Log>, Fault> {
     match fs::read_to_string(file) {
-        Ok(text) => Log::parse(&text).map_err(|e| Fault::data(format!("{file}: {e}"))),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Log::default()),
+        Ok(text) => Log::parse(&text)
+            .map(Some)
+            .map_err(|e| Fault::data(format!("{file}: {e}"))),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(_) => Err(Fault::data(format!("cannot read {file}"))),
     }
+}
+
+/// How the log is read, when it matters whether the file is there.
+type Load = fn(&str) -> Result<Log, Fault>;
+
+/// The log of the command line: a file that is not there yet is an empty log.
+fn load(file: &str) -> Result<Log, Fault> {
+    read_log(file).map(Option::unwrap_or_default)
 }
 
 fn save(log: &Log, file: &str) -> Result<(), Fault> {
@@ -124,11 +134,11 @@ fn log(words: &[String], file: &str) -> Answer {
 
 fn show(words: &[String], file: &str) -> Answer {
     let args = Args::read(words, &["name", "--json"])?;
-    history(args.name(), args.has("--json"), file)
+    history(args.name(), args.has("--json"), file, load)
 }
 
 /// The sessions of one exercise. The command line and the server for agents both ask here.
-fn history(name: &str, as_json: bool, file: &str) -> Answer {
+fn history(name: &str, as_json: bool, file: &str, load: Load) -> Answer {
     let name = exercise(name).map_err(Fault::usage)?;
     let log = load(file)?;
     let print = if as_json {
@@ -192,15 +202,18 @@ fn import(words: &[String], file: &str) -> Answer {
 
 fn purge(words: &[String], file: &str) -> Answer {
     let args = Args::read(words, &["--before="])?;
-    purge_before(args.value("--before"), file)
+    purge_before(args.value("--before"), file, load)
 }
 
 /// Delete what is older than this date. The command line and the server for agents both ask here.
-fn purge_before(date: &str, file: &str) -> Answer {
+/// A file with nothing to delete is not written.
+fn purge_before(date: &str, file: &str, load: Load) -> Answer {
     let date: Date = date.parse().map_err(Fault::usage)?;
     let mut log = load(file)?;
     let (purged, kept) = log.purge(date);
-    save(&log, file)?;
+    if purged > 0 {
+        save(&log, file)?;
+    }
     Ok(format!("purged {purged}, kept {kept}\n"))
 }
 

@@ -149,7 +149,7 @@ fn a_server_that_cannot_work_says_why() {
     fs::remove_file(dir.join("workouts.csv")).expect("removed");
     let (refused, text) = call(&dir, "show", &json!({"exercise": "squat"}));
     assert!(
-        refused && text.starts_with("no data file workouts.csv"),
+        refused && text.starts_with("no data file where this"),
         "{text}"
     );
     for (words, input, code) in [(&["mcp", "x"][..], &b""[..], 2), (&["mcp"], b"\xff\n", 1)] {
@@ -157,4 +157,45 @@ fn a_server_that_cannot_work_says_why() {
         assert_eq!(out.status.code(), Some(code));
         assert!(!out.stderr.is_empty());
     }
+}
+
+/// What `purge` says about a data file with this text, and the text after it.
+fn purge_of(name: &str, text: &str, before: &str) -> ((bool, String), String) {
+    let file = folder(name).join("workouts.csv");
+    fs::write(&file, text).expect("log");
+    let said = call(
+        file.parent().expect("folder"),
+        "purge",
+        &json!({"before": before}),
+    );
+    (said, fs::read_to_string(file).expect("log"))
+}
+
+#[test]
+fn a_purge_of_nothing_does_not_write_the_file() {
+    let log = LOG.trim_end();
+    let (said, after) = purge_of("nothing", log, "2026-03-02");
+    assert_eq!(said, (false, "purged 0, kept 3\n".to_string()));
+    assert_eq!(after, log);
+}
+
+/// The server has no guard of its own against one far date: that the person named it is for the
+/// client to ask.
+#[test]
+fn one_far_date_empties_the_log() {
+    let (said, after) = purge_of("all", LOG, "2099-12-31");
+    assert_eq!(said, (false, "purged 3, kept 0\n".to_string()));
+    assert_eq!(after, "");
+}
+
+#[test]
+fn a_fault_of_the_data_has_no_hint_and_no_path() {
+    let (said, after) = purge_of("bad", "no log\n", "2026-03-02");
+    assert!(
+        said.0 && said.1.starts_with("the data file: "),
+        "{}",
+        said.1
+    );
+    assert!(!said.1.contains("write a date"), "{}", said.1);
+    assert_eq!(after, "no log\n");
 }

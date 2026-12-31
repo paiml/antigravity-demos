@@ -1,22 +1,26 @@
 //! Two of the commands for an agent, over the Model Context Protocol. The rules and the texts are
 //! those of the command line. The agent never names a file: the data file is set at the start.
 
-use crate::{Answer, Fault, history, purge_before};
+use crate::{Fault, history, purge_before, read_log};
 use serde_json::json;
-use std::path::Path;
+use workout_core::Log;
 use workout_mcp::{Server, Tool, one};
 
-/// Run a command on a data file that is there. The error is for the agent, on one line; `hint` says
-/// what to send instead.
-fn on(file: &str, hint: &str, command: impl Fn(&str) -> Answer) -> Result<String, String> {
-    if !Path::new(file).is_file() {
-        return Err(format!(
-            "no data file {file} where this server was started: ask the person to set cwd or \
-            WORKOUT_FILE in mcp_config.json"
-        ));
+/// The log for an agent: the file must be there, since a wrong folder looks like an empty log.
+fn there(file: &str) -> Result<Log, Fault> {
+    let missing = "no data file where this server was started: ask the person to set cwd or \
+        WORKOUT_FILE in mcp_config.json";
+    read_log(file)?.ok_or_else(|| Fault::data(missing))
+}
+
+/// The error for the agent, on one line. `hint` says what to send instead, if what was sent is
+/// wrong. A fault of the data does not say where the file is.
+fn explain(fault: &Fault, hint: &str, file: &str) -> String {
+    let text = fault.text.trim_end();
+    if fault.code == 2 {
+        return format!("{text}: {hint}");
     }
-    let text = |fault: Fault| format!("{}: {hint}", fault.text.trim_end());
-    command(file).map_err(text)
+    text.replace(file, "the data file")
 }
 
 fn show(file: String) -> Tool {
@@ -31,7 +35,7 @@ fn show(file: String) -> Tool {
         call: Box::new(move |sent| {
             let name = one(sent, "exercise", "bench-press")?;
             let hint = "write an exercise like bench-press";
-            on(&file, hint, |file| history(name, false, file))
+            history(name, false, &file, there).map_err(|fault| explain(&fault, hint, &file))
         }),
     }
 }
@@ -49,7 +53,7 @@ fn purge(file: String) -> Tool {
         call: Box::new(move |sent| {
             let date = one(sent, "before", "2026-03-05")?;
             let hint = "write a date like 2026-03-05";
-            on(&file, hint, |file| purge_before(date, file))
+            purge_before(date, &file, there).map_err(|fault| explain(&fault, hint, &file))
         }),
     }
 }
