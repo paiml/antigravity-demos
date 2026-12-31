@@ -2,7 +2,7 @@
 
 use crate::answer::{Answer, Status};
 use crate::tell;
-use crate::tools;
+use crate::tools::{self, MOST_CALLS};
 use crate::transport::Transport;
 use serde_json::{Map, Value, json};
 use std::fmt::Write;
@@ -69,10 +69,11 @@ impl<'a> Work<'a> {
 }
 
 /// Is there something to send after this answer: results of calls, or what the person says?
+/// More calls than `MOST_CALLS` are a fault too.
 fn goes_on(answer: &Answer, then: Option<&str>) -> Result<bool, String> {
     let calls = answer.open_calls().len();
     match (answer.status, calls) {
-        (Status::RequiresAction, 1..) => Ok(true),
+        (Status::RequiresAction, 1..=MOST_CALLS) => Ok(true),
         (Status::Completed, 0) => Ok(then.is_some()),
         (status, _) => Err(format!("{status:?} with {calls} open calls")),
     }

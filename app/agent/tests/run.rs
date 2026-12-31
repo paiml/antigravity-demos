@@ -169,6 +169,10 @@ fn any_other_status_ends_the_work() {
             answer("1", "completed", steps),
             "Completed with 1 open calls",
         ),
+        (
+            answer("1", "requires_action", &json!(vec![steps[1].clone(); 9])),
+            "round 1: RequiresAction with 9 open calls",
+        ),
         (json!({}), "round 1: not an answer: "),
     ] {
         let (told, seen) = go(vec![wrong], None, LIMITS);
