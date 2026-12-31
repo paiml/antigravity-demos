@@ -1,0 +1,22 @@
+[package]
+name = "plates"
+description = "A server for an agent: which plates go on the bar"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+# A workspace of its own: here a red test is where the work begins, not a fault.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+[dependencies]
+serde_json = "1"
+workout-mcp = { path = "../../../app/mcp", version = "0.1.0" }

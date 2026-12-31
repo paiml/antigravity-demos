@@ -1,0 +1,25 @@
+# A server that offers nothing yet: the list of its tools is empty.
+schema_version = 1
+demo = "mcp-02"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked --manifest-path demos/mcp/02/Cargo.toml > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "no-tool-yet"
+kind = "run"
+type = '''../../demos-build/debug/plates < demos/mcp/02/ask.jsonl | grep -o '"tools":\[\]''''
+exit = 0
+timeout_s = 60
