@@ -110,3 +110,22 @@ pub fn check(root: &Path, file: &str, right: &str) -> Result<String, String> {
     }
     verdict(&run, "ok answer".to_string(), &faults)
 }
+
+/// Hold the last line of a plain answer against the last line that the tool prints. What stands
+/// above it is for a reader; nothing here judges it.
+///
+/// # Errors
+/// No line, or another one.
+pub fn last(root: &Path, answer: &str, right: &str) -> Result<String, String> {
+    let line = |file: &str| {
+        let text = fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
+        let last = text.trim_end().lines().last().map(str::to_string);
+        last.ok_or_else(|| format!("{file}: no line"))
+    };
+    let (said, right) = (line(answer)?, line(right)?);
+    if said == right {
+        Ok(format!("ok last line: {said}"))
+    } else {
+        Err(format!("last line: {said}\n    not: {right}"))
+    }
+}

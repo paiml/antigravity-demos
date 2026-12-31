@@ -1,0 +1,18 @@
+$ cargo build -q --locked -p workout -p checks > ../../../build.log 2>&1
+[exit 0]
+$ WORKOUT_FILE=log.csv ../../../../../demos-build/debug/workout week --of 2026-03-09 | tee week.tmp
+week 2026-03-09 to 2026-03-15
+  2026-03-09  squat  5x5  82.5 kg
+  2026-03-11  bench-press  4x8  57.5 kg
+  2026-03-13  deadlift  3x5  110 kg
+3 sessions, 5552.5 kg moved
+[exit 0]
+$ $CHECK last made-up-answer.txt week.tmp
+RED last line: 3 sessions, 5502.5 kg moved
+    not: 3 sessions, 5552.5 kg moved
+[exit 1]
+$ sed 's/5502.5/5552.5/' made-up-answer.txt > answer.tmp
+[exit 0]
+$ $CHECK last answer.tmp week.tmp
+ok last line: 3 sessions, 5552.5 kg moved
+[exit 0]

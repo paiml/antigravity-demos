@@ -83,3 +83,29 @@ fn no_json_and_no_file_are_red() {
     assert!(check("none", "{}", &["ended", "lost.json"]).is_err());
     assert!(check("none", "{}", &["answer", "run.json", "lost.json"]).is_err());
 }
+
+#[test]
+fn another_last_line_is_red() {
+    let week = "week 2026-03-09 to 2026-03-15\n2 sessions, 80.0 kg moved\n";
+    let look = |answer: &str| {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("answer-last");
+        fs::create_dir_all(&root).expect("folder");
+        fs::write(root.join("said.txt"), answer).expect("answer");
+        fs::write(root.join("week.txt"), week).expect("week");
+        checks::run(&root, &["last", "said.txt", "week.txt"])
+    };
+    let right = "ok last line: 2 sessions, 80.0 kg moved";
+    assert_eq!(
+        look("A good week.\n\n2 sessions, 80.0 kg moved\n\n"),
+        Ok(right.into())
+    );
+    for wrong in [
+        "2 sessions, 81.0 kg moved",
+        "2 sessions, 80.0 kg moved\nWell done!",
+        "\n",
+        "",
+    ] {
+        assert!(look(wrong).is_err(), "{wrong}");
+    }
+    assert!(checks::run(Path::new("."), &["last", "lost.txt", "lost.txt"]).is_err());
+}

@@ -128,10 +128,15 @@ falsification_tests:
     prediction: the reason is named
     test: cargo test -p checks --test answer a_run_that_did_not_end_well_is_red -- --exact
     if_fails: Half an answer is taken for a whole one
+  - id: FALSIFY-DEM-016
+    rule: A plain answer whose last line is not the last line of the tool is red
+    prediction: both lines are printed
+    test: cargo test -p checks --test answer another_last_line_is_red -- --exact
+    if_fails: A wrong sum in a good sentence is believed
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015]
-  pass_criteria: All fifteen falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016]
+  pass_criteria: All sixteen falsification tests pass
   falsification: A planted fault passes
