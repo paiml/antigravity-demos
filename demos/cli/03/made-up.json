@@ -1,0 +1,19 @@
+{
+  "conversation_id": "made-up",
+  "status": "SUCCESS",
+  "response": "Made up for the check. No agent wrote this.",
+  "duration_seconds": 1.0,
+  "num_turns": 1,
+  "usage": { "total_tokens": 1 },
+  "structured_output": {
+    "from": "2026-03-09",
+    "to": "2026-03-15",
+    "sessions": [
+      { "date": "2026-03-09", "exercise": "squat", "sets": 5, "reps": 5, "weight": 82.5, "unit": "kg" },
+      { "date": "2026-03-11", "exercise": "bench-press", "sets": 4, "reps": 8, "weight": 57.5, "unit": "kg" },
+      { "date": "2026-03-13", "exercise": "deadlift", "sets": 3, "reps": 5, "weight": 110, "unit": "kg" }
+    ],
+    "count": 3,
+    "total_kg": 5552.5
+  }
+}

@@ -1,0 +1,17 @@
+# JSON against a schema
+
+`week.schema.json` gives the answer its form. The envelope around it says how the run ended.
+
+```text
+agy -p "$(cat prompt.txt)" --settings ./session-settings.json \
+  --output-format json --json-schema ./week.schema.json > answer.json 2> notices.txt
+```
+
+A schema can ask for a number. It cannot ask for the right one. So a small Rust check,
+`checks/src/answer.rs`, reads the stored file and holds each field against `workout week --json`.
+
+## Which half proves what
+
+- **The check**: the run came to its end, nothing was refused, and each field is what the tool
+  prints. It names every field that is wrong, missing or unknown, not only the first.
+- **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.
