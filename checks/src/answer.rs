@@ -1,5 +1,5 @@
 //! The JSON that one run of `agy -p --output-format json` left in a file. A schema gives an answer
-//! its form. Whether the run came to its end is checked here.
+//! its form. Whether the run came to its end, and whether the answer is right, is checked here.
 
 use serde_json::Value;
 use std::fs;
@@ -44,6 +44,37 @@ fn ending(run: &Value) -> Vec<String> {
     faults
 }
 
+/// Whether two values are the same. `80` and `80.0` are one number.
+fn same(said: &Value, right: &Value) -> bool {
+    match (said.as_f64(), right.as_f64()) {
+        (Some(said), Some(right)) => said == right,
+        _ => said == right,
+    }
+}
+
+/// Every place where `said` is not `right`, with the way to it.
+fn differ(path: &str, said: &Value, right: &Value, faults: &mut Vec<String>) {
+    match (said, right) {
+        (Value::Object(said), Value::Object(right)) => {
+            for (name, right) in right {
+                match said.get(name) {
+                    Some(said) => differ(&format!("{path}.{name}"), said, right, faults),
+                    None => faults.push(format!("{path}.{name}: missing")),
+                }
+            }
+            let unknown = said.keys().filter(|name| !right.contains_key(*name));
+            faults.extend(unknown.map(|name| format!("{path}.{name}: not known")));
+        }
+        (Value::Array(said), Value::Array(right)) if said.len() == right.len() => {
+            for (i, (said, right)) in said.iter().zip(right).enumerate() {
+                differ(&format!("{path}[{i}]"), said, right, faults);
+            }
+        }
+        _ if same(said, right) => {}
+        _ => faults.push(format!("{path}: {said}, not {right}")),
+    }
+}
+
 /// `text` if there is no fault. An answer that this repository made up says so.
 fn verdict(run: &Value, text: String, faults: &[String]) -> Result<String, String> {
     if !faults.is_empty() {
@@ -64,4 +95,18 @@ fn verdict(run: &Value, text: String, faults: &[String]) -> Result<String, Strin
 pub fn ended(root: &Path, file: &str) -> Result<String, String> {
     let run = json(root, file)?;
     verdict(&run, "ok ended".to_string(), &ending(&run))
+}
+
+/// Hold the answer in `file` against the right one, which the tool itself has printed.
+///
+/// # Errors
+/// As for [`ended`], and every place where the answer is another one.
+pub fn check(root: &Path, file: &str, right: &str) -> Result<String, String> {
+    let (run, right) = (json(root, file)?, json(root, right)?);
+    let mut faults = ending(&run);
+    match run.get("structured_output") {
+        Some(said) => differ("answer", said, &right, &mut faults),
+        None => faults.push("structured_output: missing".to_string()),
+    }
+    verdict(&run, "ok answer".to_string(), &faults)
 }
