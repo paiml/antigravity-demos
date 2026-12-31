@@ -28,11 +28,13 @@ fn an_answer_that_waits_for_us_names_the_call() {
     assert_eq!(answer.open_calls(), ["get_weather"]);
 }
 
-/// The result is made up: with it, the same call is done.
+/// The result behind the call is made up: with it, the same call is done.
 #[test]
 fn a_call_with_a_result_is_done() {
-    let result = r#""steps": [{"type": "function_result", "call_id": "gth23981"},"#;
-    let answer = read(&json(ASKS).replace("\"steps\": [", result)).expect("answer");
+    let call = "\"id\": \"gth23981\"\n    }";
+    let result = r#", {"type": "function_result", "call_id": "gth23981"}"#;
+    let made_up = json(ASKS).replace(call, &format!("{call}{result}"));
+    let answer = read(&made_up).expect("answer");
     assert!(answer.open_calls().is_empty());
 }
 
