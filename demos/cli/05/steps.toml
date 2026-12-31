@@ -1,4 +1,4 @@
-# The CI step with a stand-in where agy would be. The session is still to come.
+# The CI step with a stand-in where agy would be. Then the session as it was.
 schema_version = 1
 demo = "cli-05"
 tier = "ci"
@@ -96,6 +96,34 @@ timeout_s = 300
 
 [[step]]
 id = "back-to-the-start"
+kind = "run"
+type = '''git checkout -q -- src/lib.rs'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-exit"
+kind = "run"
+type = '''cat exit.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "back-to-the-start-for-the-session"
+kind = "run"
+type = '''git checkout -q -- src/lib.rs'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-step-with-what-the-session-left"
+kind = "run"
+type = '''make -f ci.mk step AGY="sh -c 'cp session-lib.rs src/lib.rs; cat session-answer.json' --" > step.tmp 2>&1 && grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //''''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "back-to-the-start-once-more"
 kind = "run"
 type = '''git checkout -q -- src/lib.rs'''
 exit = 0

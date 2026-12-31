@@ -1,4 +1,4 @@
-# What tells one conversation from another. The session is still to come.
+# What tells one conversation from another. Then the session as it was.
 schema_version = 1
 demo = "cli-01"
 tier = "ci"
@@ -105,5 +105,26 @@ timeout_s = 60
 id = "the-right-goal-passes"
 kind = "run"
 type = '''$CHECK last goal.tmp right-goal.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-one-conversation"
+kind = "run"
+type = '''$CHECK talks ids.txt 4'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-goal"
+kind = "run"
+type = '''$CHECK last goal.txt right-goal.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-list"
+kind = "run"
+type = '''grep -c -F -f ids.txt list.txt'''
 exit = 0
 timeout_s = 60

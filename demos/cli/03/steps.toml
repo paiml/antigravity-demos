@@ -1,4 +1,4 @@
-# Every field of an answer, held against the tool. The session is still to come.
+# Every field of an answer, held against the tool. Then the session as it was.
 schema_version = 1
 demo = "cli-03"
 tier = "ci"
@@ -64,4 +64,18 @@ id = "a-run-that-was-cut-off-is-red"
 kind = "run"
 type = '''$CHECK answer cut.tmp week.tmp'''
 exit = 1
+timeout_s = 60
+
+[[step]]
+id = "session-exit"
+kind = "run"
+type = '''cat exit.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-answer"
+kind = "run"
+type = '''$CHECK answer answer.json week.tmp'''
+exit = 0
 timeout_s = 60

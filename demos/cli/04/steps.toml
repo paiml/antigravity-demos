@@ -1,4 +1,4 @@
-# From rows to the data file, and one line that is named. The session is still to come.
+# From rows to the data file, and one line that is named. Then the session as it was.
 schema_version = 1
 demo = "cli-04"
 tier = "ci"
@@ -85,4 +85,39 @@ id = "a-line-left-out-is-red"
 kind = "run"
 type = '''$CHECK rows short.tmp diary.txt'''
 exit = 1
+timeout_s = 60
+
+[[step]]
+id = "session-exit"
+kind = "run"
+type = '''cat exit.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-rows"
+kind = "run"
+type = '''$CHECK rows answer.json diary.txt > session.tmp && cat session.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-line-4-lacks-only-its-weight"
+kind = "run"
+type = '''sed -n 4p session.tmp | grep -Fx '2026-03-11,deadlift,3x5,?''''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-import"
+kind = "run"
+type = '''WORKOUT_FILE=imported.tmp ../../../../../demos-build/debug/workout import - < session.tmp'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "session-data"
+kind = "run"
+type = '''diff imported.tmp right.csv && echo same'''
+exit = 0
 timeout_s = 60

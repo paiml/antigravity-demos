@@ -18,4 +18,7 @@ The diary is part of the prompt. With `-p` and a text, `agy` does not read what 
   Line 4 must be the deadlift of 11 March, with a `?` where the weight would be.
   Then the data file must be `right.csv`, which was written by hand from the diary. A guessed weight
   gets through the import without a word; this comparison is what finds it.
-- **The session** has not been run yet. `made-up.json` is made up and only shows that the check works.
+- **The session** ran on 31 December 2026 with `agy` 1.6.7 and Gemini Neon (High). The agent wrote `?` for the weight that is missing. The import
+  took five rows and named line 4. `answer.json` and `exit.txt` are as they were written;
+  `notices.txt` is empty.
+- `made-up.json` is made up and only shows that the check works.

@@ -19,5 +19,7 @@ No secret is in this folder; the machine must be logged in before.
 - **The check**: with a stand-in where `agy` would be, the step is red after a time limit, after a
   refused action, after an answer that only claims success, after a change to the tests, and
   after a new file, staged or ignored. It is green after a repair.
-- **The session** has not been run yet. The stand-ins and `made-up.json` are made up and only show
-  that the step works.
+- **The session** ran on 31 December 2026 with `agy` 1.6.7 and Gemini Neon (High): the whole step, no question, exit 0. `session-lib.rs` is the
+  library as the agent left it and `session-answer.json` what it printed. There was no notice. Here the
+  step runs again with both put in place, so the tests judge the real repair each time.
+- The stand-ins and the files named `made-up` are made up and only show that the step works.

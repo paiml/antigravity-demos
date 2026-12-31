@@ -1,4 +1,4 @@
-# The last line of an answer, held against the tool. The session is still to come.
+# The last line of an answer, held against the tool. Then the session as it was.
 schema_version = 1
 demo = "cli-02"
 tier = "ci"
@@ -42,5 +42,26 @@ timeout_s = 60
 id = "the-right-sum-passes"
 kind = "run"
 type = '''$CHECK last answer.tmp week.tmp'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-exit"
+kind = "run"
+type = '''cat exit.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-answer"
+kind = "run"
+type = '''cat answer.txt'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "session-last-line"
+kind = "run"
+type = '''$CHECK last answer.txt week.tmp'''
 exit = 0
 timeout_s = 60
