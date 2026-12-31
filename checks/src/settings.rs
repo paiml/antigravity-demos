@@ -60,12 +60,15 @@ const STARTERS: [&str; 3] = ["cargo", "find", "git"];
 /// Read a settings file.
 ///
 /// # Errors
-/// Not JSON, a key or value that is not known here, or a rule other than `command(words)`.
+/// Not JSON, a key or value that is not known here, or a rule other than `command(words)` and
+/// `mcp(server/tool)`.
 pub fn read(text: &str) -> Result<Settings, String> {
     let settings: Settings = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let Permissions { deny, ask, allow } = &settings.permissions;
     for rule in [deny, ask, allow].into_iter().flatten() {
-        words(rule).ok_or_else(|| format!("not a rule that is read here: {rule}"))?;
+        if words(rule).is_none() && tool_in(rule).is_none() {
+            return Err(format!("not a rule that is read here: {rule}"));
+        }
     }
     Ok(settings)
 }
@@ -166,7 +169,38 @@ fn is_behind(commands: &[Vec<&str>], rules: &[String]) -> bool {
     commands.iter().any(behind)
 }
 
+/// What stands in `mcp(...)`: `*`, `server/*` or `server/tool`.
+fn tool_in(rule: &str) -> Option<&str> {
+    let inside = rule.strip_prefix("mcp(")?.strip_suffix(')')?;
+    let known = |c: char| c.is_ascii_alphanumeric() || "_-".contains(c);
+    let is_name = |text: &str| !text.is_empty() && text.chars().all(known);
+    let reads = |(server, tool): (&str, &str)| is_name(server) && (tool == "*" || is_name(tool));
+    (inside == "*" || inside.split_once('/').is_some_and(reads)).then_some(inside)
+}
+
+/// The first rule that fits this tool, `server/tool`.
+fn hit_tool(target: &str, rules: &[String]) -> Option<String> {
+    let fits = |rule: &&String| {
+        tool_in(rule).is_some_and(|inside| match inside.strip_suffix('*') {
+            Some(start) => target.starts_with(start),
+            None => target == inside,
+        })
+    };
+    rules.iter().find(fits).cloned()
+}
+
 impl Settings {
+    /// What the rules say about a tool of an MCP server, `server/tool`. The label of the tool plays no
+    /// part: it counts only in auto mode, and a file that sets that mode is not read here.
+    #[must_use]
+    pub fn said_to_tool(&self, target: &str) -> Said {
+        let Permissions { deny, ask, allow } = &self.permissions;
+        let deny = hit_tool(target, deny).map(Said::Deny);
+        deny.or_else(|| hit_tool(target, ask).map(Said::Ask))
+            .or_else(|| hit_tool(target, allow).map(Said::Allow))
+            .unwrap_or(Said::Nothing)
+    }
+
     /// Whether this line has another spelling of a command that is denied or asked for. By the
     /// documents no rule fits it, but it may do the same.
     #[must_use]
