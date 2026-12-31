@@ -1,5 +1,6 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
+pub mod answers;
 pub mod attempt;
 pub mod contracts;
 pub mod demos;
@@ -17,6 +18,7 @@ pub mod steps;
 use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
+    | answers <want> <got> \
     | hook <folder> <command> | try <settings> <command> \
     | session <record> <call>...";
 
@@ -52,6 +54,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
         [name] => whole(root, name),
         ["map", map, source] => map::check(root, map, source),
         ["plan", plan, folder] => plan::check(root, plan, folder),
+        ["answers", want, got] => answers::check(root, want, got),
         _ => guard(root, args),
     }
 }
