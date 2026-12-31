@@ -1,0 +1,52 @@
+Written with the demo, for a learner without an agent. No session made this patch.
+--- a/demos/mcp/02/src/lib.rs
++++ b/demos/mcp/02/src/lib.rs
+@@ -3,9 +3,46 @@
+ //! A tool is a name, a description, an input and a function. `app/mcp/src/units.rs` has one to
+ //! look at. The tests in `tests/server.rs` say which tool is missing here.
+ 
+-use workout_mcp::Server;
++use serde_json::{Value, json};
++use workout_mcp::{Server, Tool, one};
++
++const BAR: f64 = 20.0;
++const PLATES: [f64; 7] = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25];
++
++/// The weight for one side, if plates can make it.
++fn side(kilos: &str) -> Option<f64> {
++    let kilos: f64 = kilos.parse().ok()?;
++    let fits = (BAR..=500.0).contains(&kilos) && kilos % 2.5 == 0.0;
++    fits.then_some((kilos - BAR) / 2.0)
++}
++
++fn plates_per_side(sent: &Value) -> Result<String, String> {
++    let mut left = side(one(sent, "kilos", "100")?)
++        .ok_or("send a weight from 20 to 500 in steps of 2.5, such as 100")?;
++    let mut on = Vec::new();
++    for plate in PLATES {
++        while left >= plate {
++            left -= plate;
++            on.push(plate.to_string());
++        }
++    }
++    if on.is_empty() {
++        return Ok("the bar alone".to_string());
++    }
++    Ok(on.join(" + "))
++}
+ 
+ #[must_use]
+ pub fn server() -> Server {
+-    Server::new("plates", env!("CARGO_PKG_VERSION"), vec![])
++    let tool = Tool {
++        name: "plates_per_side",
++        description: "Say which plates go on each side of a bar of 20 kg. It saves nothing.",
++        input: (
++            "kilos",
++            json!({"type": "string", "description": "The bar with its plates, such as 100"}),
++        ),
++        deletes: false,
++        call: Box::new(plates_per_side),
++    };
++    Server::new("plates", env!("CARGO_PKG_VERSION"), vec![tool])
+ }
