@@ -5,6 +5,7 @@
 
 pub mod message;
 mod tool;
+pub mod units;
 
 use message::{Outcome, Problem, Request};
 use serde_json::{Value, json};

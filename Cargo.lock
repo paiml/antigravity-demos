@@ -167,6 +167,7 @@ name = "workout-mcp"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "workout-core",
 ]
 
 [[package]]

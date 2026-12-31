@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json = "1"
+workout-core = { path = "../core", version = "0.1.0" }
 
 [lints]
 workspace = true
