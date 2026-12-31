@@ -58,17 +58,25 @@ impl Names {
     /// Rename in a whole request or answer.
     fn file(&mut self, file: &mut Value) {
         for (key, value) in file.as_object_mut().into_iter().flatten() {
-            match key.as_str() {
-                "id" | "previous_interaction_id" => self.replace(value, "interaction"),
-                "environment_id" => self.replace(value, "environment"),
-                "environment" if value != "remote" => self.replace(value, "environment"),
-                "steps" | "input" => {
-                    let steps = value.as_array_mut().into_iter().flatten();
-                    steps.for_each(|step| self.step(step));
-                }
-                _ => {}
+            if let Some(kind) = kind(key, value) {
+                self.replace(value, kind);
             }
         }
+        for key in ["steps", "input"] {
+            let steps = file.get_mut(key).and_then(Value::as_array_mut);
+            let steps = steps.into_iter().flatten();
+            steps.for_each(|step| self.step(step));
+        }
+    }
+}
+
+/// What the id in this field names. Nothing when it is no id.
+fn kind(key: &str, value: &Value) -> Option<&'static str> {
+    match key {
+        "id" | "previous_interaction_id" => Some("interaction"),
+        "environment_id" => Some("environment"),
+        "environment" if value != "remote" => Some("environment"),
+        _ => None,
     }
 }
 

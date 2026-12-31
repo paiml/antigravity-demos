@@ -35,21 +35,27 @@ fn sent(result: &Value) -> String {
     format!("we send {}\n", text.unwrap_or_default().trim_end())
 }
 
+/// What the agent asks or says in one step. Nothing for the other steps.
+fn asked(step: &Step) -> String {
+    match step {
+        Step::Call(call) => format!("asks {} {}\n", call.name, json!(call.arguments)),
+        Step::Text(text) => format!("says {text}\n"),
+        Step::Result(_) | Step::Other(_) => String::new(),
+    }
+}
+
+/// What we send back: the next question, or the results of the calls.
+fn reply(input: &Value) -> String {
+    match input {
+        Value::String(text) => format!("we say {text}\n"),
+        results => results.as_array().into_iter().flatten().map(sent).collect(),
+    }
+}
+
 /// One round: the calls and the text of the agent, then what we send back.
 #[must_use]
 pub fn round(answer: &Answer, input: Option<&Value>) -> String {
-    let mut lines = String::new();
-    for step in &answer.steps {
-        lines += &match step {
-            Step::Call(call) => format!("asks {} {}\n", call.name, json!(call.arguments)),
-            Step::Text(text) => format!("says {text}\n"),
-            Step::Result(_) | Step::Other(_) => String::new(),
-        };
-    }
-    lines += &match input {
-        Some(Value::String(text)) => format!("we say {text}\n"),
-        Some(results) => results.as_array().into_iter().flatten().map(sent).collect(),
-        None => String::new(),
-    };
+    let mut lines: String = answer.steps.iter().map(asked).collect();
+    lines += &input.map(reply).unwrap_or_default();
     lines.lines().map(|line| format!("  {line}\n")).collect()
 }
