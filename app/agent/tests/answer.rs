@@ -39,7 +39,6 @@ fn one_changed_field_is_red() {
     for (file, from, to) in [
         (DONE, "\"id\"", "\"key\""),
         (DONE, "\"completed\"", "\"complete\""),
-        (DONE, "\"created\"", "\"made\""),
         (DONE, "\"steps\"", "\"outputs\""),
         (DONE, "\"total_tokens\": 750", "\"total_tokens\": \"750\""),
         (DONE, "\"text\": \"I've", "\"words\": \"I've"),
@@ -60,6 +59,15 @@ fn one_changed_field_is_red() {
         let fault = Answer::read(&wrong).expect_err(from);
         assert!(fault.starts_with("not an answer: "), "{fault}");
     }
+}
+
+/// The reference lists both times, but a real answer of 2026-12-31 had neither. We do not use them.
+#[test]
+fn an_answer_without_its_times_is_read() {
+    let mut answer: serde_json::Value = serde_json::from_str(json(DONE)).expect("JSON");
+    let fields = answer.as_object_mut().expect("an object");
+    assert!(fields.remove("created").is_some() && fields.remove("updated").is_some());
+    assert!(Answer::read(&answer.to_string()).is_ok());
 }
 
 /// The item is made up. We have no use for a picture, but the text beside it is read.

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 pub fn answer(id: &str, status: &str, steps: &Value) -> Value {
     let usage = json!({"total_input_tokens": 90, "total_cached_tokens": 0, "total_output_tokens": 10,
         "total_thought_tokens": 0, "total_tokens": 100});
-    json!({"id": id, "status": status, "created": "", "updated": "", "steps": steps,
+    json!({"id": id, "status": status, "steps": steps,
         "usage": usage, "environment_id": "made-up-box"})
 }
 

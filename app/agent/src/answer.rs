@@ -10,8 +10,6 @@ use serde_json::{Map, Value};
 pub struct Answer {
     pub id: String,
     pub status: Status,
-    pub created: String,
-    pub updated: String,
     pub steps: Vec<Step>,
     pub usage: Usage,
     /// The sandbox. It is there only when the request asked for one.
