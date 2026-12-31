@@ -1,0 +1,35 @@
+$ cargo build -q --locked -p workout -p checks > build.log 2>&1
+[exit 0]
+$ cp demos/mcp/03/log.csv demos/mcp/03/workouts.csv
+[exit 0]
+$ cd demos/mcp/03 && ../../../../../demos-build/debug/workout show squat | tee cli.txt
+squat
+week of 2026-03-02
+  2026-03-02  5x5  80 kg
+  2026-03-05  5x5  82.5 kg
+week of 2026-03-09
+  2026-03-09  5x5  85 kg
+3 sessions
+[exit 0]
+$ cd demos/mcp/03 && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
+[exit 0]
+$ grep -o '"name":"[a-z]*"},*' demos/mcp/03/got.jsonl | grep -v '"workout"'
+"name":"show"},
+"name":"purge"}
+[exit 0]
+$ cd demos/mcp/03 && printf "$(sed -n '2s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp - cli.txt
+[exit 0]
+$ cd demos/mcp/03 && printf "$(sed -n '3s/.*"text":"\([^"]*\)".*/\1/p' got.jsonl)" | cmp -s - cli.txt
+[exit 1]
+$ sed -n '3,5s/.*"text":\(".*"\),"type".*"isError":\([a-z]*\).*/refused: \2 \1/p' demos/mcp/03/got.jsonl
+refused: true "bad date: other.csv: write a date like 2026-03-05"
+refused: true "before must be one text: send exactly {\"before\":\"2026-03-05\"}"
+refused: true "before must be one text: send exactly {\"before\":\"2026-03-05\"}"
+[exit 0]
+$ cmp demos/mcp/03/log.csv demos/mcp/03/workouts.csv
+[exit 0]
+$ $CHECK tool demos/mcp/03/session-settings.json demos/mcp/03/.agents/mcp_config.json workout/show
+servers: on
+rules: none for this
+a person is asked first
+[exit 0]
