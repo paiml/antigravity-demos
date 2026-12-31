@@ -3,40 +3,61 @@
 use serde_json::{Value, json};
 use workout_mcp::message::{Problem, Request, reply};
 
-/// The code and the text of the error for a line.
-fn error(line: &str) -> (i64, String) {
-    let problem = Request::read(line).err().expect("red");
-    let answer: Value = serde_json::from_str(&problem.reply(None)).expect("JSON");
-    assert_eq!(answer.get("id"), None);
-    let error = &answer["error"];
-    let text = error["message"].as_str().expect("text");
-    (error["code"].as_i64().expect("code"), text.to_string())
+/// The whole answer to a line that is no good request.
+fn error(line: &str) -> Value {
+    let (id, problem) = Request::read(line).err().expect("red");
+    serde_json::from_str(&problem.reply(id.as_ref())).expect("JSON")
 }
 
 #[test]
 fn a_request_has_an_id_and_a_notification_has_none() {
     for id in ["1", "\"one\""] {
-        let line = format!(r#"{{"id":{id},"method":"tools/list","params":{{}}}}"#);
-        let request = Request::read(&line).ok().flatten().expect("a request");
-        assert_eq!(request.id.to_string(), id);
+        let line = format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/list","params":{{}}}}"#);
+        let request = Request::read(&line).ok().expect("a request");
+        assert_eq!(request.id.map(|id| id.to_string()).as_deref(), Some(id));
         assert_eq!(request.method, "tools/list");
         assert_eq!(request.params, json!({}));
     }
-    let note = Request::read(r#"{"method":"notifications/initialized"}"#);
-    assert!(note.is_ok_and(|n| n.is_none()));
+    for params in ["", r#","params":[]"#] {
+        let note = format!(r#"{{"jsonrpc":"2.0","method":"notifications/initialized"{params}}}"#);
+        assert!(Request::read(&note).is_ok_and(|n| n.id.is_none()));
+    }
 }
 
+/// Both versions of the protocol write `id?: string | number` for an error. An id that can be read is
+/// given back, and one that cannot is left out: it is never null.
 #[test]
 fn every_other_line_is_told_what_to_send() {
-    for (line, code, says) in [
-        ("hello", -32700, "one message on one line"),
-        ("[]", -32600, "jsonrpc, id, method and params"),
-        (r#"{"id":1}"#, -32600, "jsonrpc, id, method and params"),
-        (r#"{"id":null,"method":"m"}"#, -32600, "id must be"),
-        (r#"{"id":1.5,"method":"m"}"#, -32600, "id must be"),
+    let (all, id) = ("jsonrpc, id, method and params", "id must be");
+    for (line, code, of, says) in [
+        ("hello", -32700, None, "one message on one line"),
+        ("[]", -32600, None, all),
+        (r#"{"id":1,"method":"m"}"#, -32600, Some(1), all),
+        (r#"{"jsonrpc":"1.0","method":"m"}"#, -32600, None, all),
+        (r#"{"jsonrpc":"2.0","id":2}"#, -32600, Some(2), all),
+        (
+            r#"{"jsonrpc":"2.0","id":null,"method":"m"}"#,
+            -32600,
+            None,
+            id,
+        ),
+        (
+            r#"{"jsonrpc":"2.0","id":1.5,"method":"m"}"#,
+            -32600,
+            None,
+            id,
+        ),
+        (
+            r#"{"jsonrpc":"2.0","id":3,"method":"m","params":[]}"#,
+            -32602,
+            Some(3),
+            "params must be",
+        ),
     ] {
-        let (found, text) = error(line);
-        assert_eq!(found, code, "{line}");
+        let found = error(line);
+        assert_eq!(found["error"]["code"], code, "{line}");
+        assert_eq!(found.get("id"), of.map(|id| json!(id)).as_ref(), "{line}");
+        let text = found["error"]["message"].as_str().expect("text");
         assert!(text.contains(says), "{line}: {text}");
     }
 }
@@ -60,10 +81,10 @@ const META: &str = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-0
 
 /// The answer to a request with these parameters, if its version does not fit.
 fn unfit(params: &str) -> Value {
-    let line = format!(r#"{{"id":7,"method":"m","params":{{{params}}}}}"#);
-    let request = Request::read(&line).ok().flatten().expect("a request");
+    let line = format!(r#"{{"jsonrpc":"2.0","id":7,"method":"m","params":{{{params}}}}}"#);
+    let request = Request::read(&line).ok().expect("a request");
     let answer = request.fits_version().err();
-    let answer = answer.map(|p| p.reply(Some(&request.id)));
+    let answer = answer.map(|p| p.reply(request.id.as_ref()));
     serde_json::from_str(&answer.unwrap_or("null".to_string())).expect("JSON")
 }
 

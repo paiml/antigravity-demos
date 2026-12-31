@@ -51,12 +51,13 @@ impl Server {
     /// The answer to one line. A notification has none.
     pub fn answer(&mut self, line: &str) -> Option<String> {
         let request = match Request::read(line) {
-            Ok(request) => request?,
-            Err(problem) => return Some(problem.reply(None)),
+            Ok(request) => request,
+            Err((id, problem)) => return Some(problem.reply(id.as_ref())),
         };
+        let id = request.id.as_ref()?;
         Some(match self.handle(&request) {
-            Ok(result) => message::reply(&request.id, &self.signed(result)),
-            Err(problem) => problem.reply(Some(&request.id)),
+            Ok(result) => message::reply(id, &self.signed(result)),
+            Err(problem) => problem.reply(Some(id)),
         })
     }
 

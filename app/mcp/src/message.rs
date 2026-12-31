@@ -15,8 +15,12 @@ pub struct Problem {
 
 pub type Outcome = Result<Value, Problem>;
 
+/// What is wrong with a line, and the id of its request if that can be read.
+pub type Unread = (Option<Value>, Problem);
+
+/// A message with a method. Without an id it is a notification, which gets no answer.
 pub struct Request {
-    pub id: Value,
+    pub id: Option<Value>,
     pub method: String,
     pub params: Value,
 }
@@ -35,7 +39,8 @@ impl Problem {
         }
     }
 
-    /// The error as a line. Without an id, when the request had none that can be read.
+    /// The error as a line. Without an id, when the request had none that can be read: the protocol
+    /// has `id?: string | number` here, so null would be wrong.
     pub fn reply(self, id: Option<&Value>) -> String {
         let mut line = json!({"jsonrpc": "2.0",
             "error": {"code": self.code, "message": self.text}});
@@ -49,29 +54,51 @@ impl Problem {
     }
 }
 
+fn is_id(id: &Value) -> bool {
+    id.is_string() || id.is_i64() || id.is_u64()
+}
+
+/// The method of a message that has the form of JSON-RPC 2.0.
+fn method(message: &Value) -> Result<&str, Problem> {
+    let refused = |what: &str| {
+        let text = format!("{what}: send an object with jsonrpc, id, method and params");
+        Problem::new(-32600, text)
+    };
+    if message["jsonrpc"] != "2.0" {
+        return Err(refused("no \"jsonrpc\":\"2.0\""));
+    }
+    if message.get("id").is_some_and(|id| !is_id(id)) {
+        let text = "id must be a string or a whole number";
+        return Err(Problem::new(-32600, text));
+    }
+    message["method"]
+        .as_str()
+        .ok_or_else(|| refused("no method"))
+}
+
+/// Whether the parameters have names. A request may also have none at all.
+fn has_names(message: &Value) -> Result<(), Problem> {
+    let named = message.get("params").is_none_or(Value::is_object);
+    let not = || Problem::new(-32602, "params must be an object");
+    named.then_some(()).ok_or_else(not)
+}
+
 impl Request {
-    /// Read a line. A message without an id is a notification: `None`, it gets no answer.
-    pub fn read(line: &str) -> Result<Option<Self>, Problem> {
-        let message: Value = serde_json::from_str(line)
-            .map_err(|_| Problem::new(-32700, "not JSON: send one message on one line"))?;
-        let Some(method) = message["method"].as_str() else {
-            let text = "no method: send an object with jsonrpc, id, method and params";
-            return Err(Problem::new(-32600, text));
-        };
-        let Some(id) = message.get("id") else {
-            return Ok(None);
-        };
-        if !(id.is_string() || id.is_i64() || id.is_u64()) {
-            return Err(Problem::new(
-                -32600,
-                "id must be a string or a whole number",
-            ));
+    /// Read a line, in the form that both versions of the protocol ask for.
+    pub fn read(line: &str) -> Result<Self, Unread> {
+        let not_json = |_| Problem::new(-32700, "not JSON: send one message on one line");
+        let message: Value = serde_json::from_str(line).map_err(|e| (None, not_json(e)))?;
+        let id = message.get("id").filter(|id| is_id(id)).cloned();
+        let unread = |problem| (id.clone(), problem);
+        let method = method(&message).map_err(unread)?;
+        if id.is_some() {
+            has_names(&message).map_err(unread)?;
         }
-        Ok(Some(Self {
-            id: id.clone(),
+        Ok(Self {
             method: method.to_string(),
             params: message["params"].clone(),
-        }))
+            id,
+        })
     }
 
     /// Whether the request names the version that is spoken here, and what the client can do.

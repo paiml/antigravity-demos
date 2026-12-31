@@ -64,11 +64,11 @@ fn serve(lines: &str) -> Vec<Value> {
 #[test]
 fn a_client_that_shakes_hands_gets_the_version_before() {
     let answers = serve(
-        r#"{"id":1,"method":"tools/list"}
-{"id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
-{"method":"notifications/initialized"}
-{"id":3,"method":"ping"}
-{"id":4,"method":"tools/list"}
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":3,"method":"ping"}
+{"jsonrpc":"2.0","id":4,"method":"tools/list"}
 no JSON
 "#,
     );
