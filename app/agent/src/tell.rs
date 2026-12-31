@@ -29,14 +29,14 @@ pub fn fields(answer: &Answer) -> String {
 }
 
 /// The text of one result that we send: what the tool printed, or why there is nothing.
-fn sent(result: &Value) -> String {
+fn result(result: &Value) -> String {
     let result = &result["result"];
     let text = result["output"].as_str().or(result["error"].as_str());
     format!("we send {}\n", text.unwrap_or_default().trim_end())
 }
 
 /// What the agent asks or says in one step. Nothing for the other steps.
-fn asked(step: &Step) -> String {
+fn step(step: &Step) -> String {
     match step {
         Step::Call(call) => format!("asks {} {}\n", call.name, json!(call.arguments)),
         Step::Text(text) => format!("says {text}\n"),
@@ -44,18 +44,24 @@ fn asked(step: &Step) -> String {
     }
 }
 
-/// What we send back: the next question, or the results of the calls.
-fn reply(input: &Value) -> String {
-    match input {
-        Value::String(text) => format!("we say {text}\n"),
-        results => results.as_array().into_iter().flatten().map(sent).collect(),
-    }
+fn indent(lines: &str) -> String {
+    lines.lines().map(|line| format!("  {line}\n")).collect()
 }
 
-/// One round: the calls and the text of the agent, then what we send back.
+/// One round: the calls and the text of the agent.
 #[must_use]
-pub fn round(answer: &Answer, input: Option<&Value>) -> String {
-    let mut lines: String = answer.steps.iter().map(asked).collect();
-    lines += &input.map(reply).unwrap_or_default();
-    lines.lines().map(|line| format!("  {line}\n")).collect()
+pub fn said(answer: &Answer) -> String {
+    indent(&answer.steps.iter().map(step).collect::<String>())
+}
+
+/// What we send back: the next question, or the results of the calls.
+#[must_use]
+pub fn sent(input: &Value) -> String {
+    indent(&match input {
+        Value::String(text) => format!("we say {text}\n"),
+        results => {
+            let results = results.as_array().into_iter().flatten();
+            results.map(result).collect()
+        }
+    })
 }

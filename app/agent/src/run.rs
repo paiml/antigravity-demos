@@ -19,6 +19,19 @@ pub const LIMITS: Limits = Limits {
     tokens: 200_000,
 };
 
+impl Limits {
+    /// May we send once more, after so many rounds and tokens?
+    fn allow(&self, rounds: u32, tokens: u64) -> Result<(), String> {
+        if tokens >= self.tokens {
+            return Err(format!("{tokens} tokens, the limit is reached"));
+        }
+        if rounds >= self.rounds {
+            return Err(format!("{rounds} rounds, the limit is reached"));
+        }
+        Ok(())
+    }
+}
+
 /// The work: the first request, what the person says after it, and the training log.
 pub struct Work<'a> {
     first: Map<String, Value>,
@@ -49,27 +62,37 @@ impl<'a> Work<'a> {
     }
 }
 
-/// What we send next: the results of the open calls, or what the person says. Nothing means the end.
-fn next(answer: &Answer, then: &mut Option<&str>, log: &str) -> Result<Option<Value>, String> {
-    let calls = answer.open_calls();
-    match (answer.status, calls.is_empty()) {
-        (Status::RequiresAction, false) => Ok(Some(
-            calls.iter().map(|call| tools::answer(call, log)).collect(),
-        )),
-        (Status::Completed, true) => Ok(then.take().map(Value::from)),
-        (status, _) => Err(format!("{status:?} with {} open calls", calls.len())),
+/// Is there something to send after this answer: results of calls, or what the person says?
+fn goes_on(answer: &Answer, then: Option<&str>) -> Result<bool, String> {
+    let calls = answer.open_calls().len();
+    match (answer.status, calls) {
+        (Status::RequiresAction, 1..) => Ok(true),
+        (Status::Completed, 0) => Ok(then.is_some()),
+        (status, _) => Err(format!("{status:?} with {calls} open calls")),
     }
+}
+
+/// What we send next. Here the tools run.
+fn input(answer: &Answer, then: &mut Option<&str>, log: &str) -> Value {
+    let calls = answer.open_calls();
+    if calls.is_empty() {
+        return json!(then.take());
+    }
+    calls.iter().map(|call| tools::answer(call, log)).collect()
 }
 
 /// Work with the agent to the end. Gives what happened, round by round.
 ///
 /// # Errors
 /// What happened so far and the reason: a limit, no answer, a fault in it, a status that is not the
-/// end, or another sandbox than in the first round.
+/// end, or another sandbox than in the first round. After a limit nothing is sent, so no tool runs.
 pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String, String> {
-    let (mut told, mut tokens, mut then) = (String::new(), 0, work.then);
+    limits.allow(0, 0)?;
+    let (mut told, mut tokens, mut then) = (String::new(), 0_u64, work.then);
     let (mut request, mut sandbox) = (Value::Object(work.first.clone()), None);
-    for round in 1..=limits.rounds {
+    let mut round = 0;
+    loop {
+        round += 1;
         let stop = |told: &str, reason: String| format!("{told}round {round}: {reason}");
         let answer = by.send(&request).and_then(|text| Answer::read(&text));
         let answer = answer.map_err(|e| stop(&told, e))?;
@@ -77,24 +100,18 @@ pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String
         if *sandbox.get_or_insert(here.clone()) != here {
             return Err(stop(&told, "another sandbox".to_string()));
         }
-        let input = next(&answer, &mut then, work.log).map_err(|e| stop(&told, e))?;
+        let more = goes_on(&answer, then).map_err(|e| stop(&told, e))?;
         let used = answer.usage.total_tokens;
         let _ = writeln!(told, "round {round}: {:?}, {used} tokens", answer.status);
-        told += &tell::round(&answer, input.as_ref());
-        tokens += used;
-        let Some(input) = input else {
+        told += &tell::said(&answer);
+        if !more {
             return Ok(told);
-        };
-        if tokens >= limits.tokens {
-            return Err(stop(
-                &told,
-                format!("{tokens} tokens, the limit is reached"),
-            ));
         }
+        tokens = tokens.saturating_add(used);
+        let allowed = limits.allow(round, tokens);
+        allowed.map_err(|reason| format!("{told}{reason}"))?;
+        let input = input(&answer, &mut then, work.log);
+        told += &tell::sent(&input);
         request = work.follow(&answer, input);
     }
-    Err(format!(
-        "{told}{} rounds, the limit is reached",
-        limits.rounds
-    ))
 }

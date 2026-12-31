@@ -5,7 +5,7 @@ mod made_up;
 use made_up::{answer, asks, says};
 use serde_json::{Value, json};
 use workout_agent::answer::Answer;
-use workout_agent::tell::{fields, round};
+use workout_agent::tell::{fields, said, sent};
 
 fn read(answer: &Value) -> Answer {
     Answer::read(&answer.to_string()).expect("answer")
@@ -32,11 +32,10 @@ fn every_kind_of_step_has_its_line() {
 fn a_round_shows_what_was_asked_and_what_we_sent() {
     let call = read(&asks("1", "f", &json!({"a": 1})));
     let results = json!([{"result": {"output": "one\ntwo\n"}}, {"result": {"error": "no"}}]);
-    let told = "  asks f {\"a\":1}\n  we send one\n  two\n  we send no\n";
-    assert_eq!(round(&call, Some(&results)), told);
+    assert_eq!(said(&call), "  asks f {\"a\":1}\n");
+    assert_eq!(sent(&results), "  we send one\n  two\n  we send no\n");
     let text = read(&says("1", "Hello."));
-    let told = "  says Hello.\n  we say more\n";
-    assert_eq!(round(&text, Some(&json!("more"))), told);
-    assert_eq!(round(&text, None), "  says Hello.\n");
-    assert_eq!(round(&read(&answer("1", "failed", &json!([]))), None), "");
+    assert_eq!(said(&text), "  says Hello.\n");
+    assert_eq!(sent(&json!("more")), "  we say more\n");
+    assert_eq!(said(&read(&answer("1", "failed", &json!([])))), "");
 }

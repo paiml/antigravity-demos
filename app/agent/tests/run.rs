@@ -104,25 +104,48 @@ fn an_answer_without_a_sandbox_gives_a_request_without_one() {
     }
 }
 
+/// Behind the last answer there is only the limit: no tool ran, and nothing says that we sent.
 #[test]
 fn an_agent_that_never_stops_is_stopped() {
-    let forever = || vec![asks("1", "workout_show", &json!({"exercise": "squat"})); 9];
-    let (told, seen) = go(forever(), None, LIMITS);
-    assert!(
-        told.expect_err("red")
-            .ends_with("\n5 rounds, the limit is reached")
-    );
-    assert_eq!(seen.len(), 5);
+    let forever = |used: u64| {
+        let mut asks = asks("1", "workout_show", &json!({"exercise": "squat"}));
+        asks["usage"]["total_tokens"] = json!(used);
+        vec![asks; 9]
+    };
+    for (rounds, tokens, used, calls, reason) in [
+        (5, 200_000, 100, 5, "5 rounds, the limit is reached"),
+        (5, 200, 100, 2, "200 tokens, the limit is reached"),
+        (
+            5,
+            u64::MAX,
+            u64::MAX - 1,
+            2,
+            "18446744073709551615 tokens, the limit is reached",
+        ),
+        (5, 0, 100, 0, "0 tokens, the limit is reached"),
+        (0, 200, 100, 0, "0 rounds, the limit is reached"),
+    ] {
+        let (told, seen) = go(forever(used), None, Limits { rounds, tokens });
+        let told = told.expect_err("red");
+        let last = format!(
+            "round {calls}: RequiresAction, {used} tokens\n  \
+             asks workout_show {{\"exercise\":\"squat\"}}\n{reason}"
+        );
+        assert_eq!(seen.len(), calls);
+        let last = if calls == 0 { reason } else { &last };
+        assert!(told.ends_with(last), "{told}");
+        assert_eq!(told.matches("we send").count(), calls.saturating_sub(1));
+    }
     let few = Limits {
-        rounds: 5,
+        rounds: 1,
         tokens: 200,
     };
-    let (told, seen) = go(forever(), None, few);
+    let (told, _) = go(vec![says("1", "a")], Some("more"), few);
+    let told = told.expect_err("red");
     assert!(
-        told.expect_err("red")
-            .ends_with("round 2: 200 tokens, the limit is reached")
+        told.ends_with("  says a\n1 rounds, the limit is reached"),
+        "{told}"
     );
-    assert_eq!(seen.len(), 2);
 }
 
 #[test]

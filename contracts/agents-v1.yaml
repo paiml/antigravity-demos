@@ -53,7 +53,7 @@ falsification_tests:
     if_fails: A tool on the list opens the way to one that is not
   - id: FALSIFY-AGT-004
     rule: An agent that never stops is stopped
-    prediction: five rounds, or two when the tokens are gone
+    prediction: five rounds, or two when the tokens are gone, or none; and no tool runs after the last one
     test: cargo test -p workout-agent --test run an_agent_that_never_stops_is_stopped -- --exact
     if_fails: A loop spends money without an end
   - id: FALSIFY-AGT-005
