@@ -14,13 +14,14 @@ pub mod session;
 pub mod settings;
 pub mod shell;
 pub mod steps;
+pub mod talks;
 
 use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
     | hook <folder> <command> | try <settings> <command> \
     | session <record> <call>... | ended <answer> | answer <answer> <right> \
-    | last <answer> <right>";
+    | last <answer> <right> | talks <ids>";
 
 /// A check of the whole repository.
 fn whole(root: &Path, name: &str) -> Result<String, String> {
@@ -51,6 +52,7 @@ fn print_mode(root: &Path, args: &[&str]) -> Result<String, String> {
         ["ended", file] => answer::ended(root, file),
         ["answer", file, right] => answer::check(root, file, right),
         ["last", file, right] => answer::last(root, file, right),
+        ["talks", ids] => talks::check(root, ids),
         _ => Err(USAGE.to_string()),
     }
 }
