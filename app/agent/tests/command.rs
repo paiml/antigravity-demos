@@ -109,12 +109,20 @@ fn a_live_run_needs_a_key_a_new_folder_and_a_request() {
     assert_eq!(text, "RED GEMINI_API_KEY is empty or not a key\n");
     assert!(live("request.json", "talk", "made-up").starts_with("RED talk: "));
     assert!(live("none.json", "new", "made-up").starts_with("RED none.json: "));
+    fs::write(dir.join("list.json"), "[]").expect("file");
+    assert!(live("list.json", "new", "made-up").ends_with("not a JSON object\n"));
+    let long = format!("{{\"input\": \"{}\"}}", "x".repeat(90_000));
+    fs::write(dir.join("long.json"), long).expect("file");
+    let text = live("long.json", "new", "made-up");
+    assert_eq!(text, "RED the request is too long\n");
     for words in [
         &[][..],
         &["read"],
+        &["live", "request.json", "new", "--than", "a"],
         &["replay", "request.json", "talk", "--than", "a"],
     ] {
         let (code, text) = run(&dir, words, "");
         assert!(code == Some(1) && text.starts_with("RED usage:"), "{text}");
     }
+    assert!(!dir.join("new").exists() && !dir.join("curl.txt").exists());
 }

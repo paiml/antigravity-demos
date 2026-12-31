@@ -13,7 +13,7 @@ use run::{LIMITS, Work};
 use std::fs;
 use std::path::Path;
 use store::{Record, Replay};
-use transport::{Curl, Transport, URL};
+use transport::{Curl, URL};
 
 const USAGE: &str = "\
 usage:
@@ -33,15 +33,22 @@ fn read(file: &str) -> Result<String, String> {
     Answer::read(&text).map(|answer| tell::fields(&answer))
 }
 
-/// Run the loop on the request in `file`.
-fn work(file: &str, then: &[&str], log: &str, by: &mut dyn Transport) -> Result<String, String> {
-    let first = store::json(Path::new(file))?;
+/// The work on the request in `file`.
+fn work<'a>(file: &str, then: &[&'a str], log: &'a str) -> Result<Work<'a>, String> {
     let then = match then {
         [] => None,
         ["--then", text] => Some(*text),
         _ => return Err(USAGE.to_string()),
     };
-    run::run(&Work::new(first, then, log)?, LIMITS, by)
+    Work::new(store::json(Path::new(file))?, then, log)
+}
+
+/// A live run. The words, the request and the key are checked before the folder is made.
+fn live(work: &Work, dir: &str, key: &str) -> Result<String, String> {
+    let mut curl = Curl::new(URL, key)?;
+    curl.check(&work.request())?;
+    let mut record = Record::new(&mut curl, Path::new(dir))?;
+    run::run(work, LIMITS, &mut record)
 }
 
 /// Do what the words say. Gives the text to print.
@@ -52,14 +59,10 @@ pub fn run(words: &[&str], outside: &Outside) -> Result<String, String> {
     match words {
         ["read", file] => read(file),
         ["strip", from, to] => strip::strip(Path::new(from), Path::new(to)),
-        ["live", file, dir, then @ ..] => {
-            let mut curl = Curl::new(URL, &outside.key)?;
-            let mut record = Record::new(&mut curl, Path::new(dir))?;
-            work(file, then, &outside.log, &mut record)
-        }
+        ["live", file, dir, then @ ..] => live(&work(file, then, &outside.log)?, dir, &outside.key),
         ["replay", file, dir, then @ ..] => {
             let mut replay = Replay::new(Path::new(dir));
-            let told = work(file, then, &outside.log, &mut replay)?;
+            let told = run::run(&work(file, then, &outside.log)?, LIMITS, &mut replay)?;
             replay.end().map(|()| told)
         }
         _ => Err(USAGE.to_string()),

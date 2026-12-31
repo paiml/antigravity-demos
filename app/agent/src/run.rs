@@ -49,6 +49,12 @@ impl<'a> Work<'a> {
         }
     }
 
+    /// The first request.
+    #[must_use]
+    pub fn request(&self) -> Value {
+        Value::Object(self.first.clone())
+    }
+
     /// The request after `answer`. It names the talk and the sandbox, if there is one. The API wants
     /// the same tools again.
     fn follow(&self, answer: &Answer, input: Value) -> Value {
@@ -89,7 +95,7 @@ fn input(answer: &Answer, then: &mut Option<&str>, log: &str) -> Value {
 pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String, String> {
     limits.allow(0, 0)?;
     let (mut told, mut tokens, mut then) = (String::new(), 0_u64, work.then);
-    let (mut request, mut sandbox) = (Value::Object(work.first.clone()), None);
+    let (mut request, mut sandbox) = (work.request(), None);
     let mut round = 0;
     loop {
         round += 1;

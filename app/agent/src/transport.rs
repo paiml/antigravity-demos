@@ -51,6 +51,14 @@ impl Curl {
         Ok(Self { program, url, key })
     }
 
+    /// Can this request be sent? Nothing is sent here.
+    ///
+    /// # Errors
+    /// It is too long.
+    pub fn check(&self, request: &Value) -> Result<(), String> {
+        self.settings(request).map(drop)
+    }
+
     /// The settings for curl. In quotes, `\` gives the sign behind it a meaning, as in `\n`, and `"`
     /// is the end. So each `\` of the request is doubled first, and then each `"` gets one.
     fn settings(&self, request: &Value) -> Result<String, String> {
