@@ -1,0 +1,8 @@
+{
+  "agentMode": "accept-edits",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": false,
+  "permissions": {
+    "allow": ["command(cargo test)"]
+  }
+}

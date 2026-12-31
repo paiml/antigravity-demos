@@ -1,0 +1,86 @@
+metadata:
+  version: 1.0.0
+  kind: pattern
+  created: '2026-12-31'
+  author: Pragmatic AI Labs
+  description: What a server says to an agent, and what an agent cannot do with it
+  references: [Model Context Protocol of 2026-07-28 and 2025-11-25 at modelcontextprotocol.io]
+equations:
+  answer:
+    formula: 'answer(line) = one line of JSON if line has an id or cannot be read, else nothing'
+    domain: one line of input
+    codomain: one line of output, or none
+    invariants: [an answer has the id of its request, a wrong call is told what to send instead]
+  same_rules:
+    formula: 'text(mcp(tool, x)) = text(cli(tool, x))'
+    domain: show and purge, with one exercise or one date
+    codomain: text
+    invariants: [the rules are those of workout-core]
+  purge_input:
+    formula: 'accepts(purge, a) iff keys(a) = [before] and a.before is one date'
+    domain: the arguments that an agent sends
+    codomain: accepted, or refused with nothing deleted
+    invariants: [no path of a file is taken from the caller]
+proof_obligations:
+  - type: invariant
+    property: A refused call changes nothing
+    formal: 'forall a, not accepts(purge, a) implies log_after = log_before'
+    applies_to: purge_input
+falsification_tests:
+  - id: FALSIFY-MCP-001
+    rule: A request for another version is refused and told which one is spoken
+    prediction: the error is -32022 and names 2026-07-28
+    test: cargo test -p workout-mcp --test message another_version_is_told_which_one_is_spoken -- --exact
+    if_fails: A client of another version gets answers that it reads wrongly
+  - id: FALSIFY-MCP-002
+    rule: A line that is no good request is told what to send
+    prediction: each planted line gets the error of its kind
+    test: cargo test -p workout-mcp --test message every_other_line_is_told_what_to_send -- --exact
+    if_fails: The server ends, or the caller has to guess
+  - id: FALSIFY-MCP-003
+    rule: The history over MCP is the history of the command line
+    prediction: both texts are the same, letter for letter
+    test: cargo test -p workout --test mcp show_says_what_the_command_line_says -- --exact
+    if_fails: The agent and the person see two histories
+  - id: FALSIFY-MCP-004
+    rule: A purge over MCP keeps the day itself
+    prediction: a session on the day of the date is still there
+    test: cargo test -p workout --test mcp purge_deletes_what_is_older -- --exact
+    if_fails: An agent deletes a day too many
+  - id: FALSIFY-MCP-005
+    rule: A purge takes one date and never a file, and a refused one deletes nothing
+    prediction: each planted call is refused, and the log is as before
+    test: cargo test -p workout --test mcp a_wrong_call_changes_nothing_and_says_what_to_send -- --exact
+    if_fails: An agent empties a file that nobody named
+  - id: FALSIFY-MCP-006
+    rule: No more than show and purge is offered
+    prediction: the list has these two, and purge is marked as one that deletes
+    test: cargo test -p workout --test mcp it_offers_show_and_purge_and_no_more -- --exact
+    if_fails: A tool is open to an agent that nobody looked at
+  - id: FALSIFY-MCP-007
+    rule: The ready server turns pounds into kilograms, and says what it takes
+    prediction: 225 lb are 102.06 kg
+    test: cargo test -p workout-mcp --test units pounds_become_kilograms -- --exact
+    if_fails: The first server that a learner meets gives a wrong number
+  - id: FALSIFY-MCP-008
+    rule: A client of 2025-11-25 gets the answers of that version
+    prediction: no field of 2026-07-28 is in them, and a ping gets an empty result
+    test: cargo test -p workout-mcp --test server a_client_that_shakes_hands_gets_the_version_before -- --exact
+    if_fails: An older client reads fields that its version does not have
+  - id: FALSIFY-MCP-009
+    rule: A handshake does not switch the version check off
+    prediction: a request that names an unknown version is refused after it too
+    test: cargo test -p workout-mcp --test server a_handshake_does_not_switch_the_version_check_off -- --exact
+    if_fails: A request of another version is answered as if it fitted
+  - id: FALSIFY-MCP-010
+    rule: A line has a longest length
+    prediction: one byte more is refused, and the next line is answered
+    test: cargo test -p workout-mcp --test server a_line_that_is_too_long_is_refused_and_the_next_one_is_read -- --exact
+    if_fails: One line without an end fills the memory
+qa_gate:
+  id: F-MCP-001
+  name: The server for agents
+  description: One line in, one line out, the rules of the command line, and one date for a purge
+  checks: [FALSIFY-MCP-001, FALSIFY-MCP-002, FALSIFY-MCP-003, FALSIFY-MCP-004, FALSIFY-MCP-005, FALSIFY-MCP-006, FALSIFY-MCP-007, FALSIFY-MCP-008, FALSIFY-MCP-009, FALSIFY-MCP-010]
+  pass_criteria: All ten falsification tests pass
+  falsification: Take a file name from the caller

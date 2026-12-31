@@ -1,0 +1,53 @@
+# What the ready server offers and says, and that these settings ask before its tool is used.
+schema_version = 1
+demo = "mcp-01"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout-mcp -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "what-it-offers"
+kind = "run"
+type = '''../../demos-build/debug/units < demos/mcp/01/ask.jsonl > got.jsonl && grep -o '"name":"to_kilos"\|"readOnlyHint":[a-z]*' got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "what-it-says"
+kind = "run"
+type = '''grep -o '"text":"[^"]*"' got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "these-settings-ask"
+kind = "run"
+type = '''$CHECK tool demos/mcp/01/session-settings.json demos/mcp/01/example.json units/to_kilos'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "with-a-rule-nobody-asks"
+kind = "run"
+type = '''cd demos/mcp/01 && sed 's|"agentMode": "",|"agentMode": "", "permissions": { "allow": ["mcp(units/to_kilos)"] },|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "auto-mode-is-refused"
+kind = "run"
+type = '''cd demos/mcp/01 && sed 's|"agentMode": ""|"agentMode": "auto"|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json example.json units/to_kilos'''
+exit = 1
+timeout_s = 60

@@ -226,10 +226,12 @@ fn a_file_that_does_not_work_says_why() {
     for line in [
         "log squat --sets 5x5 --kg 80 --on 2026-03-02",
         "import in.csv",
-        "purge --before 2026-03-02",
     ] {
         assert_eq!(on(&dir, "no/log.csv", line), no, "{line}");
     }
+    // Nothing to delete is nothing to write.
+    let none = (0, "purged 0, kept 0\n".to_string());
+    assert_eq!(on(&dir, "no/log.csv", "purge --before 2026-03-02"), none);
     assert_eq!(
         run(&dir, "import no.csv"),
         (1, "cannot read no.csv\n".to_string())

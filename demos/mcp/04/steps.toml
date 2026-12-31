@@ -1,0 +1,67 @@
+# What the settings and the list of servers say about each tool, before and after the switch.
+schema_version = 1
+demo = "mcp-04"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "show-runs"
+kind = "run"
+type = '''$CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/.agents/mcp_config.json workout/show'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "purge-asks"
+kind = "run"
+type = '''$CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/.agents/mcp_config.json workout/purge'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "the-one-change"
+kind = "run"
+type = '''diff demos/mcp/04/.agents/mcp_config.json demos/mcp/04/purge-off.json'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "purge-is-off"
+kind = "run"
+type = '''$CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/purge-off.json workout/purge'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "show-is-still-there"
+kind = "run"
+type = '''$CHECK tool demos/mcp/04/session-settings.json demos/mcp/04/purge-off.json workout/show'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-wide-rule"
+kind = "run"
+type = '''cd demos/mcp/04 && sed '/"ask"/d; s|workout/show|workout/*|' session-settings.json > wrong.json && ../../../../../demos-build/debug/check tool wrong.json .agents/mcp_config.json workout/purge'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "a-wrong-word"
+kind = "run"
+type = '''cd demos/mcp/04 && sed 's/"purge"\]/"purges"]/' purge-off.json > wrong.json && ../../../../../demos-build/debug/check tool session-settings.json wrong.json workout/purge'''
+exit = 0
+timeout_s = 60

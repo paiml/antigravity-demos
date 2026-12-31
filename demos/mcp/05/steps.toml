@@ -1,0 +1,88 @@
+# The answers of the server are held against a file. One broken rule is red, and is named.
+schema_version = 1
+demo = "mcp-05"
+tier = "ci"
+
+[environment]
+network = "none"
+workdir = "."
+cols = 100
+rows = 30
+env = { CARGO_TARGET_DIR = "../../demos-build", CHECK = "../../demos-build/debug/check", LC_ALL = "C" }
+
+[[step]]
+id = "build"
+kind = "run"
+type = '''cargo build -q --locked -p workout -p checks > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "ask"
+kind = "run"
+type = '''cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "green"
+kind = "run"
+type = '''$CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "break-one-rule"
+kind = "run"
+type = '''patch -s -p1 < demos/mcp/05/one-rule.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-broken-one"
+kind = "run"
+type = '''cargo build -q --locked -p workout > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "ask-again"
+kind = "run"
+type = '''cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "red"
+kind = "run"
+type = '''$CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl'''
+exit = 1
+timeout_s = 60
+
+[[step]]
+id = "repair"
+kind = "run"
+type = '''patch -s -R -p1 < demos/mcp/05/one-rule.patch'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "build-the-repaired-one"
+kind = "run"
+type = '''cargo build -q --locked -p workout > build.log 2>&1'''
+exit = 0
+timeout_s = 300
+
+[[step]]
+id = "ask-a-last-time"
+kind = "run"
+type = '''cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl'''
+exit = 0
+timeout_s = 60
+
+[[step]]
+id = "green-again"
+kind = "run"
+type = '''$CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl'''
+exit = 0
+timeout_s = 60

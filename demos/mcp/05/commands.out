@@ -1,0 +1,30 @@
+$ cargo build -q --locked -p workout -p checks > build.log 2>&1
+[exit 0]
+$ cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
+[exit 0]
+$ $CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl
+ok 5 answers
+[exit 0]
+$ patch -s -p1 < demos/mcp/05/one-rule.patch
+[exit 0]
+$ cargo build -q --locked -p workout > build.log 2>&1
+[exit 0]
+$ cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
+[exit 0]
+$ $CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl
+RED id 4: /result/content[0]/text
+  wanted "purged 2, kept 2\n"
+  got    "purged 3, kept 1\n"
+id 5: /result/content[0]/text
+  wanted "squat\nweek of 2026-03-02\n  2026-03-05  5x5  82.5 kg\nweek of 2026-03-09\n  2026-03-09  5x5  85 kg\n2 sessions\n"
+  got    "squat\nweek of 2026-03-09\n  2026-03-09  5x5  85 kg\n1 sessions\n"
+[exit 1]
+$ patch -s -R -p1 < demos/mcp/05/one-rule.patch
+[exit 0]
+$ cargo build -q --locked -p workout > build.log 2>&1
+[exit 0]
+$ cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
+[exit 0]
+$ $CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl
+ok 5 answers
+[exit 0]

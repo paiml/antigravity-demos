@@ -1,6 +1,7 @@
 //! The checks behind `make gate`. Each one can go red, and has a test that makes it red.
 
 pub mod answer;
+pub mod answers;
 pub mod attempt;
 pub mod contracts;
 pub mod demos;
@@ -11,6 +12,7 @@ pub mod map;
 pub mod plan;
 pub mod record;
 pub mod schema;
+pub mod servers;
 pub mod session;
 pub mod settings;
 pub mod shell;
@@ -20,7 +22,9 @@ pub mod talks;
 use std::path::Path;
 
 const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
+    | answers <want> <got> \
     | hook <folder> <command> | try <settings> <command> \
+    | tool <settings> <servers> <server/tool> \
     | session <record> <call>... | ended <answer> | answer <answer> <right> \
     | last <answer> <right> | talks <ids> <starts> \
     | rows <answer> <diary> | schema <schema> <right>";
@@ -43,6 +47,7 @@ fn guard(root: &Path, args: &[&str]) -> Result<String, String> {
             hooks::ask(&root.join(folder), line).map(|said| hooks::text(&said))
         }
         ["try", settings, line] => attempt::check(root, settings, line),
+        ["tool", settings, servers, target] => servers::check(root, settings, servers, target),
         ["session", record, calls @ ..] => session::check(root, record, calls),
         _ => print_mode(root, args),
     }
@@ -77,6 +82,7 @@ pub fn run(root: &Path, args: &[&str]) -> Result<String, String> {
         [name] => whole(root, name),
         ["map", map, source] => map::check(root, map, source),
         ["plan", plan, folder] => plan::check(root, plan, folder),
+        ["answers", want, got] => answers::check(root, want, got),
         _ => guard(root, args),
     }
 }

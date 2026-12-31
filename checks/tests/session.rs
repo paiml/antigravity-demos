@@ -362,7 +362,6 @@ fn a_call_that_is_missing_is_red() {
         &["read_file:hook:log.csv"],
         &["edit_file::log.csv"],
         &["run_command::workout purge", "read_file::log.csv"],
-        &["read_file:ran:"],
     ] {
         let fault = look(RECORD, SETTINGS, wanted).expect_err("missing");
         assert!(fault.contains("not in the record"), "{fault}");

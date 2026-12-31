@@ -1,0 +1,10 @@
+{
+  "agentMode": "",
+  "toolPermission": "request-review",
+  "enableTerminalSandbox": false,
+  "permissions": {
+    "allow": ["mcp(workout/show)"],
+    "ask": ["mcp(workout/purge)"],
+    "deny": ["command(workout purge)"]
+  }
+}

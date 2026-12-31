@@ -148,10 +148,35 @@ falsification_tests:
     prediction: each place where the two do not fit is named
     test: cargo test -p checks --test schema a_schema_that_drifts_from_the_tool_is_red -- --exact
     if_fails: An agent is held to a form that no right answer has
+  - id: FALSIFY-DEM-020
+    rule: An answer of a server that is not the one written down is red and is named
+    prediction: each planted fault gives the request, the place and both values
+    test: cargo test -p checks --test answers every_wrong_answer_is_named -- --exact
+    if_fails: A changed rule goes unseen
+  - id: FALSIFY-DEM-021
+    rule: A tool that is off in the list of servers is not offered
+    prediction: the check says off and gives the reason
+    test: cargo test -p checks --test servers a_tool_that_is_off_is_not_offered -- --exact
+    if_fails: A tool that deletes stays open
+  - id: FALSIFY-DEM-022
+    rule: A record of a tool call against the rules or the list of servers is red
+    prediction: each planted fault is named
+    test: cargo test -p checks --test calls a_tool_is_held_against_its_rules -- --exact
+    if_fails: A tool that ran without a question passes as one that asked
+  - id: FALSIFY-DEM-023
+    rule: Two places in an answer never look the same
+    prediction: a list and an object, or a slash in a name and a step, are told apart
+    test: cargo test -p checks --test answers two_places_never_look_the_same -- --exact
+    if_fails: An answer of another form passes as the one written down
+  - id: FALSIFY-DEM-024
+    rule: A slip in what to look for in a record is red
+    prediction: each planted slip is named, with no in front too
+    test: cargo test -p checks --test calls a_slip_in_what_to_look_for_is_red -- --exact
+    if_fails: A call that must not be there is there, and the check is green
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017, FALSIFY-DEM-018, FALSIFY-DEM-019]
-  pass_criteria: All nineteen falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017, FALSIFY-DEM-018, FALSIFY-DEM-019, FALSIFY-DEM-020, FALSIFY-DEM-021, FALSIFY-DEM-022, FALSIFY-DEM-023, FALSIFY-DEM-024]
+  pass_criteria: All twenty-four falsification tests pass
   falsification: A planted fault passes
