@@ -38,7 +38,7 @@ proof_obligations:
 falsification_tests:
   - id: FALSIFY-AGT-001
     rule: One changed field makes a stored answer red
-    prediction: each of ten changes gives a fault
+    prediction: each of thirteen changes gives a fault
     test: cargo test -p workout-agent --test answer one_changed_field_is_red -- --exact
     if_fails: The client goes on with an answer that it did not understand
   - id: FALSIFY-AGT-002

@@ -43,6 +43,9 @@ fn one_changed_field_is_red() {
         (DONE, "\"steps\"", "\"outputs\""),
         (DONE, "\"total_tokens\": 750", "\"total_tokens\": \"750\""),
         (DONE, "\"text\": \"I've", "\"words\": \"I've"),
+        (DONE, "\"type\": \"text\"", "\"kind\": \"text\""),
+        (DONE, "\"type\": \"text\"", "\"type\": \"words\""),
+        (DONE, "\"type\": \"text\"", "\"type\": 1"),
         (DONE, "\"content\"", "\"contents\""),
         (
             DONE,
@@ -57,6 +60,16 @@ fn one_changed_field_is_red() {
         let fault = Answer::read(&wrong).expect_err(from);
         assert!(fault.starts_with("not an answer: "), "{fault}");
     }
+}
+
+/// The item is made up. We have no use for a picture, but the text beside it is read.
+#[test]
+fn a_picture_beside_the_text_is_no_fault() {
+    let with = "\"content\": [{\"type\": \"image\", \"uri\": \"made-up\"},";
+    let made_up = json(DONE).replacen("\"content\": [", with, 1);
+    assert_ne!(made_up, json(DONE));
+    let answer = Answer::read(&made_up).expect("answer");
+    assert!(matches!(&answer.steps[..], [Step::Text(text)] if text.starts_with("I've")));
 }
 
 /// A made-up answer: the sandbox ran the first call itself, so only the second one is ours.

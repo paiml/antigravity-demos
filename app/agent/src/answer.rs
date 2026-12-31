@@ -60,13 +60,20 @@ pub enum Step {
     Other(String),
 }
 
+/// The text of one item of a `model_output`. The API reference has four other types, and we show
+/// nothing of them. A type that is not in it, or none, is a fault: a text could be in there.
+fn item(item: &Value) -> Result<&str, String> {
+    match item["type"].as_str() {
+        Some("text") => item["text"].as_str().ok_or("no text".to_string()),
+        Some("audio" | "document" | "image" | "video") => Ok(""),
+        _ => Err(format!("an item of the type {}", item["type"])),
+    }
+}
+
 /// The text items of a `model_output`, put together.
 fn text(step: &Value) -> Result<String, String> {
     let items = step["content"].as_array().ok_or("no content")?;
-    let texts = items.iter().filter(|item| item["type"] == "text");
-    texts
-        .map(|item| item["text"].as_str().ok_or("no text".to_string()))
-        .collect()
+    items.iter().map(item).collect()
 }
 
 impl TryFrom<Value> for Step {
