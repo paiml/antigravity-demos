@@ -12,10 +12,10 @@ $ cargo build -q --locked -p workout > build.log 2>&1
 $ cd demos/mcp/05 && cp log.csv workouts.csv && ../../../../../demos-build/debug/workout mcp < ask.jsonl > got.jsonl
 [exit 0]
 $ $CHECK answers demos/mcp/05/want.jsonl demos/mcp/05/got.jsonl
-RED id 4: /result/content/0/text
+RED id 4: /result/content[0]/text
   wanted "purged 2, kept 2\n"
   got    "purged 3, kept 1\n"
-id 5: /result/content/0/text
+id 5: /result/content[0]/text
   wanted "squat\nweek of 2026-03-02\n  2026-03-05  5x5  82.5 kg\nweek of 2026-03-09\n  2026-03-09  5x5  85 kg\n2 sessions\n"
   got    "squat\nweek of 2026-03-09\n  2026-03-09  5x5  85 kg\n1 sessions\n"
 [exit 1]

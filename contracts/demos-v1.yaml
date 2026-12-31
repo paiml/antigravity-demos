@@ -124,10 +124,20 @@ falsification_tests:
     prediction: each planted fault is named
     test: cargo test -p checks --test calls a_tool_is_held_against_its_rules -- --exact
     if_fails: A tool that ran without a question passes as one that asked
+  - id: FALSIFY-DEM-017
+    rule: Two places in an answer never look the same
+    prediction: a list and an object, or a slash in a name and a step, are told apart
+    test: cargo test -p checks --test answers two_places_never_look_the_same -- --exact
+    if_fails: An answer of another form passes as the one written down
+  - id: FALSIFY-DEM-018
+    rule: A slip in what to look for in a record is red
+    prediction: each planted slip is named, with no in front too
+    test: cargo test -p checks --test calls a_slip_in_what_to_look_for_is_red -- --exact
+    if_fails: A call that must not be there is there, and the check is green
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016]
-  pass_criteria: All sixteen falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017, FALSIFY-DEM-018]
+  pass_criteria: All eighteen falsification tests pass
   falsification: A planted fault passes

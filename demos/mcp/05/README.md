@@ -21,5 +21,6 @@ taken back it is green.
   a test of the command line is red too: `cargo test -p workout --test tool`.
 - `want.jsonl` was printed by the server once, then read by its author against the log. A wrong
   answer that is written down as right would stay green. So read it before you keep it.
-- The version number of the server is not compared: it changes with each release.
+- The version number of the server must be there as text, but it may be another one: it changes with
+  each release.
 - It says nothing about what an agent does with the answers.

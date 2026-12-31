@@ -36,7 +36,7 @@ fn every_wrong_answer_is_named() {
         (
             "purged 2",
             "purged 3",
-            "id 2: /result/content/0/text\n  wanted \"purged 2\"\n  got    \"purged 3\"",
+            "id 2: /result/content[0]/text\n  wanted \"purged 2\"\n  got    \"purged 3\"",
         ),
         (second, "", "line 2: not JSON"),
         (
@@ -49,7 +49,11 @@ fn every_wrong_answer_is_named() {
             r#"{"id":3}"#,
             "id 2: /id\n  wanted 2\n  got    nothing",
         ),
-        ("\"name\":\"a\"", "\"name\":\"b\"", "serverInfo/name"),
+        (
+            "\"name\":\"a\"",
+            "\"name\":\"b\"",
+            "/result/_meta/\"io.modelcontextprotocol/serverInfo\"/name\n",
+        ),
         (
             "[]",
             "[1]",
@@ -64,4 +68,37 @@ fn every_wrong_answer_is_named() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let fault = checks::run(root, &["answers", "no-such-file", "got"]);
     assert!(fault.is_err_and(|e| e.starts_with("no-such-file: ")));
+}
+
+/// A list and an object with the number 0 as a name are two things, and so are a slash in a name
+/// and a step.
+#[test]
+fn two_places_never_look_the_same() {
+    for (want, got, says) in [
+        (r#"["x"]"#, r#"{"0":"x"}"#, "/result[0]\n"),
+        (r#"{"a/b":1}"#, r#"{"a":{"b":1}}"#, "/result/\"a/b\"\n"),
+        (r#"{"a[0]":1}"#, r#"{"a":[1]}"#, "/result/\"a[0]\"\n"),
+        (r#"{"":{"a":1}}"#, r#"{"/a":1}"#, "/result/\"\"/a\n"),
+    ] {
+        let line = |part: &str| format!(r#"{{"id":1,"result":{part}}}"#);
+        let fault = check(&line(want), &line(got)).expect_err(want);
+        assert!(fault.contains(says), "{fault}");
+    }
+}
+
+#[test]
+fn only_the_version_of_the_server_is_free() {
+    let before = |info: &str| format!(r#"{{"id":1,"result":{{"serverInfo":{info}}}}}"#);
+    let want = before(r#"{"name":"a","version":"1"}"#);
+    assert!(check(&want, &want.replace("\"1\"", "\"2\"")).is_ok());
+    let none = "got: line 1: a server without a version";
+    for info in [r#"{"name":"a"}"#, r#"{"name":"a","version":2}"#, "[]"] {
+        assert_eq!(check(&want, &before(info)), Err(none.to_string()));
+    }
+    let gone = WANT.replace(",\"version\":\"1\"", "");
+    assert_eq!(check(WANT, &gone), Err(none.to_string()));
+    let tool =
+        |n: i32| format!(r#"{{"id":1,"result":{{"x":{{"serverInfo":{{"version":"{n}"}}}}}}}}"#);
+    let fault = check(&tool(1), &tool(2)).expect_err("another place");
+    assert!(fault.contains("/result/x/serverInfo/version\n"), "{fault}");
 }
