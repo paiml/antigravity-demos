@@ -1,0 +1,118 @@
+//! The loop and its limits. All answers here are made up.
+
+mod made_up;
+
+use made_up::{answer, asks, says};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::Path;
+use workout_agent::run::{LIMITS, Limits, Work, run};
+use workout_agent::transport::Transport;
+
+/// Gives the prepared answers one by one, and keeps the requests.
+struct Script {
+    answers: Vec<Value>,
+    seen: Vec<Value>,
+}
+
+impl Transport for Script {
+    fn send(&mut self, request: &Value) -> Result<String, String> {
+        self.seen.push(request.clone());
+        let answer = self.answers.get(self.seen.len() - 1);
+        answer.map(Value::to_string).ok_or("no answer".to_string())
+    }
+}
+
+/// Run the loop on `answers`. Gives what it told, and the requests it made.
+fn go(answers: Vec<Value>, limits: Limits) -> (Result<String, String>, Vec<Value>) {
+    let first = json!({"agent": "a", "input": "hello", "tools": ["t"], "environment": "remote"});
+    let thread = std::thread::current(); // named after the test, so each test has its own log
+    let log = format!(
+        "run-{}.csv",
+        thread.name().unwrap_or("one").replace(':', "-")
+    );
+    let log = Path::new(env!("CARGO_TARGET_TMPDIR")).join(log);
+    fs::write(&log, "2026-03-02;squat;5;5;80\n").expect("log");
+    let log = log.to_str().expect("path");
+    let mut script = Script {
+        answers,
+        seen: Vec::new(),
+    };
+    let work = Work { first: &first, log };
+    (run(&work, limits, &mut script), script.seen)
+}
+
+#[test]
+fn purge_is_refused_and_the_agent_goes_on() {
+    let answers = vec![
+        asks("1", "workout_purge", &json!({"before": "2026-12-31"})),
+        asks("2", "workout_show", &json!({"exercise": "squat"})),
+        says("3", "One session."),
+    ];
+    let (told, seen) = go(answers, LIMITS);
+    let told = told.expect("the end");
+    assert!(told.starts_with(
+        "round 1: RequiresAction, 100 tokens\n  asks workout_purge {\"before\":\"2026-12-31\"}\n  \
+         we send This tool is not on the list. Nothing was run.\nround 2: "
+    ), "{told}");
+    assert!(told.contains("\n  1 sessions\n"), "{told}");
+    assert!(
+        told.ends_with("round 3: Completed, 100 tokens\n  says One session.\n"),
+        "{told}"
+    );
+    assert_eq!(seen[1]["input"][0]["is_error"], true);
+    assert_eq!(seen[2]["previous_interaction_id"], "2");
+    let same = |r: &Value| r["agent"] == "a" && r["tools"] == json!(["t"]);
+    assert!(seen.len() == 3 && seen.iter().all(same));
+}
+
+#[test]
+fn an_agent_that_never_stops_is_stopped() {
+    let forever = || vec![asks("1", "workout_show", &json!({"exercise": "squat"})); 9];
+    let (told, seen) = go(forever(), LIMITS);
+    assert!(
+        told.expect_err("red")
+            .ends_with("\n5 rounds, the limit is reached")
+    );
+    assert_eq!(seen.len(), 5);
+    let few = Limits {
+        rounds: 5,
+        tokens: 200,
+    };
+    let (told, seen) = go(forever(), few);
+    assert!(
+        told.expect_err("red")
+            .ends_with("round 2: 200 tokens, the limit is reached")
+    );
+    assert_eq!(seen.len(), 2);
+}
+
+#[test]
+fn any_other_status_ends_the_work() {
+    let call = asks("1", "workout_show", &json!({}));
+    let steps = &call["steps"];
+    for (wrong, says) in [
+        (
+            answer("1", "incomplete", &json!([])),
+            "Incomplete with 0 open calls",
+        ),
+        (
+            answer("1", "failed", &json!([])),
+            "Failed with 0 open calls",
+        ),
+        (
+            answer("1", "requires_action", &json!([])),
+            "RequiresAction with 0 open calls",
+        ),
+        (
+            answer("1", "completed", steps),
+            "Completed with 1 open calls",
+        ),
+        (json!({}), "round 1: not an answer: "),
+    ] {
+        let (told, seen) = go(vec![wrong], LIMITS);
+        let told = told.expect_err(says);
+        assert!(told.contains(says), "{told}");
+        assert_eq!(seen.len(), 1);
+    }
+}
