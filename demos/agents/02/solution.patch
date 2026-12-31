@@ -1,0 +1,39 @@
+--- a/demos/agents/02/src/lib.rs
++++ b/demos/agents/02/src/lib.rs
+@@ -58,20 +58,32 @@
+ /// # Errors
+ /// A field that is missing or has another type, or an unknown status.
+ pub fn read(json: &str) -> Result<Answer, String> {
+-    let _ = json;
+-    todo!("read the JSON")
++    serde_json::from_str(json).map_err(|e| e.to_string())
+ }
+ 
+ impl Answer {
+     /// What the agent says, from all its `model_output` steps.
+     #[must_use]
+     pub fn text(&self) -> String {
+-        todo!("put the texts together")
++        let contents = self.steps.iter().filter_map(|step| match step {
++            Step::ModelOutput { content } => Some(content),
++            _ => None,
++        });
++        let texts = contents.flatten().filter_map(|c| c.text.as_deref());
++        texts.collect()
+     }
+ 
+     /// The names of the calls that wait for us. A call with a result is done.
+     #[must_use]
+     pub fn open_calls(&self) -> Vec<&str> {
+-        todo!("find the calls without a result")
++        let done = |id: &str| {
++            let mut steps = self.steps.iter();
++            steps.any(|step| matches!(step, Step::FunctionResult { call_id } if call_id == id))
++        };
++        let calls = self.steps.iter().filter_map(|step| match step {
++            Step::FunctionCall { id, name } if !done(id) => Some(name.as_str()),
++            _ => None,
++        });
++        calls.collect()
+     }
+ }
