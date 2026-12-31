@@ -8,6 +8,14 @@ use std::process::{Command, Stdio};
 pub const URL: &str = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
 pub trait Transport {
+    /// Can this request be sent? Nothing is sent here.
+    ///
+    /// # Errors
+    /// It is too long.
+    fn check(&self, _request: &Value) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Send one request. Gives the answer as it came.
     ///
     /// # Errors
@@ -51,14 +59,6 @@ impl Curl {
         Ok(Self { program, url, key })
     }
 
-    /// Can this request be sent? Nothing is sent here.
-    ///
-    /// # Errors
-    /// It is too long.
-    pub fn check(&self, request: &Value) -> Result<(), String> {
-        self.settings(request).map(drop)
-    }
-
     /// The settings for curl. In quotes, `\` gives the sign behind it a meaning, as in `\n`, and `"`
     /// is the end. So each `\` of the request is doubled first, and then each `"` gets one.
     fn settings(&self, request: &Value) -> Result<String, String> {
@@ -96,6 +96,10 @@ impl Curl {
 }
 
 impl Transport for Curl {
+    fn check(&self, request: &Value) -> Result<(), String> {
+        self.settings(request).map(drop)
+    }
+
     fn send(&mut self, request: &Value) -> Result<String, String> {
         let answer = self.call(&self.settings(request)?);
         answer.map_err(|fault| fault.replace(&self.key, "<key>"))

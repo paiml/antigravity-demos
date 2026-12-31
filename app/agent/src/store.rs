@@ -61,6 +61,10 @@ impl<'a> Record<'a> {
 }
 
 impl Transport for Record<'_> {
+    fn check(&self, request: &Value) -> Result<(), String> {
+        self.by.check(request)
+    }
+
     fn send(&mut self, request: &Value) -> Result<String, String> {
         self.number += 1;
         self.write("request", &format!("{request:#}\n"))?;

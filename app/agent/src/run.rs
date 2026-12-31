@@ -57,12 +57,12 @@ impl<'a> Work<'a> {
 
     /// The request after `answer`. It names the talk and the sandbox, if there is one. The API wants
     /// the same tools again.
-    fn follow(&self, answer: &Answer, input: Value) -> Value {
+    fn follow(&self, answer: &Answer, input: &Value) -> Value {
         let mut request = self.first.clone();
         request.remove("environment");
         let sandbox = answer.environment_id.iter();
         request.extend(sandbox.map(|id| ("environment".to_string(), json!(id))));
-        request.insert("input".to_string(), input);
+        request.insert("input".to_string(), input.clone());
         request.insert("previous_interaction_id".to_string(), json!(answer.id));
         Value::Object(request)
     }
@@ -118,7 +118,8 @@ pub fn run(work: &Work, limits: Limits, by: &mut dyn Transport) -> Result<String
         let allowed = limits.allow(round, tokens);
         allowed.map_err(|reason| format!("{told}{reason}"))?;
         let input = input(&answer, &mut then, work.log);
+        request = work.follow(&answer, &input);
+        by.check(&request).map_err(|e| stop(&told, e))?;
         told += &tell::sent(&input);
-        request = work.follow(&answer, input);
     }
 }

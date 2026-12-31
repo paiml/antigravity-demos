@@ -16,6 +16,13 @@ struct Script {
 }
 
 impl Transport for Script {
+    fn check(&self, request: &Value) -> Result<(), String> {
+        match request["input"].as_str() {
+            Some("too long") => Err("too long".to_string()),
+            _ => Ok(()),
+        }
+    }
+
     fn send(&mut self, request: &Value) -> Result<String, String> {
         self.seen.push(request.clone());
         let answer = self.answers.get(self.seen.len() - 1);
@@ -136,6 +143,10 @@ fn an_agent_that_never_stops_is_stopped() {
         assert!(told.ends_with(last), "{told}");
         assert_eq!(told.matches("we send").count(), calls.saturating_sub(1));
     }
+    let (told, seen) = go(vec![says("1", "a")], Some("too long"), LIMITS);
+    let told = told.expect_err("red");
+    assert!(told.ends_with("  says a\nround 1: too long"), "{told}");
+    assert_eq!(seen.len(), 1);
     let few = Limits {
         rounds: 1,
         tokens: 200,

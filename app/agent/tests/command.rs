@@ -88,7 +88,7 @@ fn a_stored_talk_runs_again() {
 #[test]
 fn a_live_run_keeps_the_key_for_curl_alone() {
     let dir = place("key");
-    let words = ["live", "request.json", "new"];
+    let words = ["live", "request.json", "new", "--then", "more"];
     let (code, text) = run(&dir, &words, "made-up");
     assert_eq!(code, Some(0), "{text}");
     assert!(text.starts_with("round 1: Completed"), "{text}");
@@ -99,6 +99,20 @@ fn a_live_run_keeps_the_key_for_curl_alone() {
     assert!(got.contains("\nheader = \"x-goog-api-key: made-up\"\n"));
     assert!(got.contains("\nproto = \"=https\"\n"));
     assert!(!got.contains("GEMINI_API_KEY"), "{got}");
+    assert!(kept("new/2-request.json").contains("more"));
+    let words = [
+        "live",
+        "request.json",
+        "long",
+        "--then",
+        &"x".repeat(90_000),
+    ];
+    let (_, text) = run(&dir, &words, "made-up");
+    assert!(
+        text.ends_with("\nround 1: the request is too long\n"),
+        "{text}"
+    );
+    assert!(!text.contains("we say") && !dir.join("long/2-request.json").exists());
 }
 
 #[test]

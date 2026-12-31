@@ -13,7 +13,7 @@ use run::{LIMITS, Work};
 use std::fs;
 use std::path::Path;
 use store::{Record, Replay};
-use transport::{Curl, URL};
+use transport::{Curl, Transport, URL};
 
 const USAGE: &str = "\
 usage:
