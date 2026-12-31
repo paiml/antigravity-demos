@@ -154,6 +154,7 @@ fn offered(call: &Call, servers: Option<&Servers>) -> Result<(), String> {
         return (!off).then_some(()).ok_or_else(not);
     }
     let servers = servers.ok_or_else(|| format!("no list of servers: {target}"))?;
+    settings::tool_of(target)?;
     let why = match servers.offers(target) {
         Ok(()) if off => "it is offered".to_string(),
         Err(why) if !off => why,

@@ -169,13 +169,25 @@ fn is_behind(commands: &[Vec<&str>], rules: &[String]) -> bool {
     commands.iter().any(behind)
 }
 
+/// The name of a server, or of a tool of one.
+fn is_part(text: &str) -> bool {
+    let known = |c: char| c.is_ascii_alphanumeric() || "_-".contains(c);
+    !text.is_empty() && text.chars().all(known)
+}
+
+/// The server and the tool in `server/tool`, if it is written so.
+pub fn tool_of(target: &str) -> Result<(&str, &str), String> {
+    let parts = target.split_once('/');
+    let is_tool = |(server, tool): &(&str, &str)| is_part(server) && is_part(tool);
+    let not = || format!("not server/tool: {target}");
+    parts.filter(is_tool).ok_or_else(not)
+}
+
 /// What stands in `mcp(...)`: `*`, `server/*` or `server/tool`.
 fn tool_in(rule: &str) -> Option<&str> {
     let inside = rule.strip_prefix("mcp(")?.strip_suffix(')')?;
-    let known = |c: char| c.is_ascii_alphanumeric() || "_-".contains(c);
-    let is_name = |text: &str| !text.is_empty() && text.chars().all(known);
-    let reads = |(server, tool): (&str, &str)| is_name(server) && (tool == "*" || is_name(tool));
-    (inside == "*" || inside.split_once('/').is_some_and(reads)).then_some(inside)
+    let all = inside.strip_suffix("/*").is_some_and(is_part);
+    (inside == "*" || all || tool_of(inside).is_ok()).then_some(inside)
 }
 
 /// The first rule that fits this tool, `server/tool`.

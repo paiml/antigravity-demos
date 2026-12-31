@@ -102,3 +102,19 @@ fn what_is_not_read_here_is_red() {
     );
     assert!(none.is_err_and(|e| e.starts_with("s.json: ")));
 }
+
+#[test]
+fn a_target_is_a_server_and_a_tool() {
+    for target in [
+        "workout",
+        "workout/",
+        "/show",
+        "workout/*",
+        "*",
+        "a/b/c",
+        "workout/ show",
+    ] {
+        let fault = check(SERVERS, SETTINGS, target);
+        assert_eq!(fault, Err(format!("not server/tool: {target}")));
+    }
+}

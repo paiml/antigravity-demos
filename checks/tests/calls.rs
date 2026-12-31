@@ -70,6 +70,8 @@ fn a_tool_is_held_against_its_rules() {
             "cannot end with Off: workout/show: it is offered",
         ),
         ("week", true, "off", "by the documents: false"),
+        ("*", false, "off", "not server/tool: workout/*"),
+        ("", true, "ran", "not server/tool: workout/"),
     ] {
         let fault = look(tool, asked, end, "mcp::workout").expect_err(says);
         assert!(fault.contains(says), "{fault}");

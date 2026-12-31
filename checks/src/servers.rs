@@ -47,7 +47,7 @@ impl Servers {
     /// # Errors
     /// Why it is not.
     pub fn offers(&self, target: &str) -> Result<(), String> {
-        let (server, tool) = target.split_once('/').unwrap_or((target, ""));
+        let (server, tool) = settings::tool_of(target)?;
         let found = self.mcp_servers.get(server);
         let server = found.ok_or_else(|| format!("no server {server}"))?;
         let has = |list: &[String]| list.iter().any(|t| t == tool);
@@ -71,10 +71,11 @@ impl Servers {
 /// What the list of servers and the settings say about one tool, `server/tool`.
 ///
 /// # Errors
-/// A file that cannot be read.
+/// A file that cannot be read, or a target that is not `server/tool`.
 pub fn check(root: &Path, settings: &str, servers: &str, target: &str) -> Result<String, String> {
     let text = fs::read_to_string(root.join(settings)).map_err(|e| format!("{settings}: {e}"))?;
     let settings = settings::read(&text)?;
+    settings::tool_of(target)?;
     if let Err(why) = read(&root.join(servers))?.offers(target) {
         return Ok(format!("servers: off, {why}\nnot offered to the agent"));
     }
