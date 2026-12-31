@@ -138,10 +138,15 @@ falsification_tests:
     prediction: each planted fault is named
     test: cargo test -p checks --test talks every_wrong_id_is_red -- --exact
     if_fails: A new conversation is taken for the old one, or a list shows other work
+  - id: FALSIFY-DEM-018
+    rule: An answer that leaves a line of the diary out is red
+    prediction: both counts are printed
+    test: cargo test -p checks --test answer a_row_for_each_line_or_red -- --exact
+    if_fails: A session is lost without a word, and the import names the wrong line
 qa_gate:
   id: F-DEM-001
   name: Demos, maps, plans, sessions and files are held against the repository
   description: Each planted fault is refused
-  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017]
-  pass_criteria: All seventeen falsification tests pass
+  checks: [FALSIFY-DEM-001, FALSIFY-DEM-002, FALSIFY-DEM-003, FALSIFY-DEM-004, FALSIFY-DEM-005, FALSIFY-DEM-006, FALSIFY-DEM-007, FALSIFY-DEM-008, FALSIFY-DEM-009, FALSIFY-DEM-010, FALSIFY-DEM-011, FALSIFY-DEM-012, FALSIFY-DEM-013, FALSIFY-DEM-014, FALSIFY-DEM-015, FALSIFY-DEM-016, FALSIFY-DEM-017, FALSIFY-DEM-018]
+  pass_criteria: All eighteen falsification tests pass
   falsification: A planted fault passes

@@ -109,3 +109,34 @@ fn another_last_line_is_red() {
     }
     assert!(checks::run(Path::new("."), &["last", "lost.txt", "lost.txt"]).is_err());
 }
+
+#[test]
+fn a_row_for_each_line_or_red() {
+    let look = |answer: Value| {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("answer-rows");
+        fs::create_dir_all(&root).expect("folder");
+        fs::write(root.join("diary.txt"), "squats\nbench\n").expect("diary");
+        let mut run = run();
+        run["structured_output"] = answer;
+        fs::write(root.join("run.json"), run.to_string()).expect("run");
+        checks::run(&root, &["rows", "run.json", "diary.txt"])
+    };
+    assert_eq!(look(json!({"rows": ["a", "b"]})), Ok("a\nb".into()));
+    for (wrong, reason) in [
+        (json!({"rows": ["a"]}), "1 rows for 2 lines"),
+        (json!({"rows": ["a\nb", "c"]}), "not one line"),
+        (json!({"rows": ["", "c"]}), "not one line"),
+        (json!({"rows": [1, "c"]}), "not one line"),
+        (json!({"row": []}), "structured_output.rows: missing"),
+    ] {
+        let red = look(wrong).expect_err(reason);
+        assert!(red.starts_with(reason), "{red}");
+    }
+    let words = ["rows", "run.json", "lost.txt"];
+    assert!(check("rows", &run().to_string(), &words).is_err());
+    let red = check("rows", "{}", &["rows", "run.json", "right.json"]);
+    assert!(
+        red.expect_err("empty")
+            .starts_with("conversation_id: missing")
+    );
+}

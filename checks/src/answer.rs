@@ -129,3 +129,35 @@ pub fn last(root: &Path, answer: &str, right: &str) -> Result<String, String> {
         Err(format!("last line: {said}\n    not: {right}"))
     }
 }
+
+/// The rows in the answer in `file`, one for each line of `diary`, ready to import. So line 4 of
+/// the import is line 4 of the diary. Whether a row is right is not known here.
+///
+/// # Errors
+/// As for [`ended`], no list of rows, a row that is not one line, or another count than the diary.
+pub fn rows(root: &Path, file: &str, diary: &str) -> Result<String, String> {
+    let run = json(root, file)?;
+    let diary = fs::read_to_string(root.join(diary)).map_err(|e| format!("{diary}: {e}"))?;
+    let faults = ending(&run);
+    if !faults.is_empty() {
+        return Err(faults.join("\n    "));
+    }
+    let rows = run
+        .pointer("/structured_output/rows")
+        .and_then(Value::as_array)
+        .ok_or("structured_output.rows: missing")?;
+    let line = |row: &Value| {
+        let text = row.as_str().filter(|text| text.lines().count() == 1);
+        text.map(str::to_string)
+            .ok_or_else(|| format!("not one line: {row}"))
+    };
+    let rows = rows.iter().map(line).collect::<Result<Vec<_>, _>>()?;
+    let lines = diary.lines().count();
+    if rows.len() != lines {
+        return Err(format!(
+            "{} rows for {lines} lines of the diary",
+            rows.len()
+        ));
+    }
+    Ok(rows.join("\n"))
+}
