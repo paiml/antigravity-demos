@@ -36,7 +36,8 @@ fn field(run: &Value, name: &str, is_kind: Kind) -> Option<String> {
 /// A field that only a run without a good end fills.
 fn trouble(run: &Value, name: &str) -> Option<String> {
     let value = run.get(name)?;
-    let empty = value.is_null() || value.as_array().is_some_and(Vec::is_empty);
+    let none = name == "denied_actions" && value.as_array().is_some_and(Vec::is_empty);
+    let empty = value.is_null() || none;
     (!empty).then(|| format!("{name}: {value}"))
 }
 
@@ -53,9 +54,10 @@ fn ending(run: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Two values that are not the same. `80` and `80.0` are one number.
+/// Two values that are not the same. `80` and `80.0` are one number. Two whole numbers are compared
+/// as they are: as `f64` two large ones could look the same.
 fn value_differs(path: &str, said: &Value, right: &Value) -> Vec<String> {
-    let one_number = said.as_f64().is_some() && said.as_f64() == right.as_f64();
+    let one_number = (said.is_f64() || right.is_f64()) && said.as_f64() == right.as_f64();
     if one_number || said == right {
         Vec::new()
     } else {
@@ -97,8 +99,8 @@ fn verdict(run: &Value, text: String, faults: &[String]) -> Result<String, Strin
     if !faults.is_empty() {
         return Err(faults.join("\n    "));
     }
-    let made_up = run.get("conversation_id").is_some_and(|id| id == "made-up");
-    Ok(if made_up {
+    let id = run.get("conversation_id").and_then(Value::as_str);
+    Ok(if id.is_some_and(|id| id.starts_with("made-up")) {
         format!("{text} (made up, no answer of an agent)")
     } else {
         text
@@ -147,11 +149,30 @@ pub fn last(root: &Path, answer: &str, right: &str) -> Result<String, String> {
     }
 }
 
+/// One row of the answer. A line end in it, also at its end, would move every row below it.
+fn row(row: &Value) -> Result<&str, String> {
+    row.as_str()
+        .filter(|text| !text.trim().is_empty() && !text.contains(['\n', '\r']))
+        .ok_or_else(|| format!("not one line: {row}"))
+}
+
+/// The list in `structured_output.rows`, which must be the only field there.
+fn list(run: &Value) -> Result<&Vec<Value>, String> {
+    let said = run.get("structured_output").and_then(Value::as_object);
+    let said = said.ok_or("structured_output: missing")?;
+    if let Some(name) = said.keys().find(|name| *name != "rows") {
+        return Err(format!("structured_output.{name}: not known"));
+    }
+    let rows = said.get("rows").and_then(Value::as_array);
+    rows.ok_or_else(|| "structured_output.rows: missing".to_string())
+}
+
 /// The rows in the answer in `file`, one for each line of `diary`, ready to import. So line 4 of
 /// the import is line 4 of the diary. Whether a row is right is not known here.
 ///
 /// # Errors
-/// As for [`ended`], no list of rows, a row that is not one line, or another count than the diary.
+/// As for [`ended`], no list of rows, a field beside it, a row that is not one line, a diary without
+/// a line, or another count than the diary.
 pub fn rows(root: &Path, file: &str, diary: &str) -> Result<String, String> {
     let run = json(root, file)?;
     let diary = fs::read_to_string(root.join(diary)).map_err(|e| format!("{diary}: {e}"))?;
@@ -159,18 +180,9 @@ pub fn rows(root: &Path, file: &str, diary: &str) -> Result<String, String> {
     if !faults.is_empty() {
         return Err(faults.join("\n    "));
     }
-    let rows = run
-        .pointer("/structured_output/rows")
-        .and_then(Value::as_array)
-        .ok_or("structured_output.rows: missing")?;
-    let line = |row: &Value| {
-        let text = row.as_str().filter(|text| text.lines().count() == 1);
-        text.map(str::to_string)
-            .ok_or_else(|| format!("not one line: {row}"))
-    };
-    let rows = rows.iter().map(line).collect::<Result<Vec<_>, _>>()?;
+    let rows = list(&run)?.iter().map(row).collect::<Result<Vec<_>, _>>()?;
     let lines = diary.lines().count();
-    if rows.len() != lines {
+    if lines == 0 || rows.len() != lines {
         return Err(format!(
             "{} rows for {lines} lines of the diary",
             rows.len()

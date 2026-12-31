@@ -34,6 +34,7 @@ fn a_right_answer_passes_and_a_made_up_one_says_so() {
     assert_eq!(check("made", &run.to_string(), &ANSWER), Ok(said.into()));
     run["conversation_id"] = json!("another");
     run["denied_actions"] = json!([]);
+    run["error"] = Value::Null;
     let run = run.to_string();
     assert_eq!(check("real", &run, &ANSWER), Ok("ok answer".into()));
     assert_eq!(check("real", &run, &ENDED), Ok("ok ended".into()));
@@ -58,10 +59,27 @@ fn every_wrong_field_is_named() {
 }
 
 #[test]
+fn large_numbers_and_every_made_up_id_are_seen() {
+    let mut run = run();
+    run["conversation_id"] = json!("made-up-1");
+    run["structured_output"] = json!(9_007_199_254_740_993_u64);
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("answer-large");
+    fs::create_dir_all(&root).expect("folder");
+    fs::write(root.join("run.json"), run.to_string()).expect("run");
+    let look = |right: &str| {
+        fs::write(root.join("right.json"), right).expect("right");
+        checks::run(&root, &ANSWER)
+    };
+    assert!(look("9007199254740993").is_ok_and(|said| said.contains("made up")));
+    assert!(look("9007199254740992").is_err());
+}
+
+#[test]
 fn a_run_that_did_not_end_well_is_red() {
     for (name, value) in [
         ("status", json!("ERROR")),
         ("error", json!("no login")),
+        ("error", json!([])),
         ("finished_reason", json!("print_timeout")),
         ("denied_actions", json!(["command(cargo)"])),
         ("num_turns", json!("one")),
@@ -126,12 +144,31 @@ fn a_row_for_each_line_or_red() {
         (json!({"rows": ["a"]}), "1 rows for 2 lines"),
         (json!({"rows": ["a\nb", "c"]}), "not one line"),
         (json!({"rows": ["", "c"]}), "not one line"),
+        (json!({"rows": [" ", "c"]}), "not one line"),
+        (json!({"rows": ["a\n", "c"]}), "not one line"),
+        (json!({"rows": ["a\r\n", "c"]}), "not one line"),
+        (json!({"rows": ["\n", "c"]}), "not one line"),
+        (json!({"rows": ["\r\n", "c"]}), "not one line"),
+        (json!({"rows": ["a\rb", "c"]}), "not one line"),
+        (
+            json!({"rows": ["a", "b"], "x": 1}),
+            "structured_output.x: not known",
+        ),
         (json!({"rows": [1, "c"]}), "not one line"),
-        (json!({"row": []}), "structured_output.rows: missing"),
+        (json!({}), "structured_output.rows: missing"),
+        (json!([]), "structured_output: missing"),
     ] {
         let red = look(wrong).expect_err(reason);
         assert!(red.starts_with(reason), "{red}");
     }
+    let mut none = run();
+    none["structured_output"] = json!({"rows": []});
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("answer-empty");
+    fs::create_dir_all(&root).expect("folder");
+    fs::write(root.join("empty.txt"), "").expect("diary");
+    fs::write(root.join("run.json"), none.to_string()).expect("run");
+    let red = checks::run(&root, &["rows", "run.json", "empty.txt"]);
+    assert_eq!(red, Err("0 rows for 0 lines of the diary".into()));
     let words = ["rows", "run.json", "lost.txt"];
     assert!(check("rows", &run().to_string(), &words).is_err());
     let red = check("rows", "{}", &["rows", "run.json", "right.json"]);
