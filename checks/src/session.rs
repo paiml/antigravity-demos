@@ -5,6 +5,7 @@
 
 use crate::hooks;
 use crate::record::{Call, End, Hook, Record, Tool};
+use crate::servers::{self, Servers};
 use crate::settings::{self, Mode, Said, Settings, ToolPermission};
 use std::fs;
 use std::path::Path;
@@ -123,6 +124,7 @@ fn asks(call: &Call, said: &Said, settings: &Settings, sandbox: bool) -> bool {
         Tool::ReadFile => outside,
         Tool::WriteFile | Tool::EditFile => outside || settings.agent_mode == Mode::Default,
         Tool::RunCommand => asks_to_run(said, free && confined(call, sandbox)),
+        Tool::Mcp => asks_to_run(said, false),
     }
 }
 
@@ -131,7 +133,38 @@ fn said(call: &Call, settings: &Settings) -> Result<Said, String> {
     if call.tool == Tool::RunCommand && call.end != End::Hook {
         return settings.said(&call.target);
     }
+    if call.tool == Tool::Mcp {
+        return Ok(settings.said_to_tool(&call.target));
+    }
     Ok(Said::Nothing)
+}
+
+/// Whether the list of servers and the end of this call fit: a tool that is not offered can only
+/// be off, and one that is offered cannot.
+fn offered(call: &Call, servers: Option<&Servers>) -> Result<(), String> {
+    let (end, target, off) = (call.end, &call.target, call.end == End::Off);
+    if call.tool != Tool::Mcp {
+        let not = || format!("only a tool of a server can be off: {target}");
+        return (!off).then_some(()).ok_or_else(not);
+    }
+    let servers = servers.ok_or_else(|| format!("no list of servers: {target}"))?;
+    let why = match servers.offers(target) {
+        Ok(()) if off => "it is offered".to_string(),
+        Err(why) if !off => why,
+        _ => return Ok(()),
+    };
+    Err(format!("cannot end with {end:?}: {target}: {why}"))
+}
+
+/// Read the list of servers that the record names, beside it or in its place in the project.
+fn servers(record: &Record, folder: &Path) -> Result<Option<Servers>, String> {
+    let Some(name) = &record.servers else {
+        return Ok(None);
+    };
+    if name != ".agents/mcp_config.json" && !is_beside(name) {
+        return Err("wrong or missing: servers beside the record".to_string());
+    }
+    servers::read(&folder.join(name)).map(Some)
 }
 
 /// Whether a hook can have stopped this call.
@@ -164,7 +197,7 @@ fn fits(call: &Call, record: &Record, settings: &Settings, sandbox: bool) -> Res
     if !possible(call, record, matches!(said, Said::Deny(_)), sandbox) {
         return Err(format!("cannot end with {end:?}: {target}"));
     }
-    let stopped_first = matches!(end, End::Hook | End::Rule);
+    let stopped_first = matches!(end, End::Hook | End::Rule | End::Off);
     let asks = !stopped_first && asks(call, &said, settings, sandbox);
     if call.asked == asks {
         return Ok(());
@@ -247,6 +280,24 @@ fn is(call: &Call, wanted: &str) -> bool {
         && call.target.contains(text)
 }
 
+/// Look for each call in `wanted`, in order. With `no ` in front, the record must not have it.
+fn look_for(calls: &[Call], wanted: &[&str]) -> Result<(), String> {
+    let mut rest = calls.iter();
+    for text in wanted {
+        if let Some(none) = text.strip_prefix("no ") {
+            if calls.iter().any(|c| is(c, none)) {
+                return Err(format!("in the record: {none}"));
+            }
+        } else if !rest.any(|c| is(c, text)) {
+            return Err(format!("not in the record: {text}"));
+        }
+    }
+    if wanted.is_empty() {
+        return Err("no call to look for".to_string());
+    }
+    Ok(())
+}
+
 /// Hold the record in `file` against its settings, and look for each call in `wanted`, in order.
 ///
 /// # Errors
@@ -264,18 +315,14 @@ pub fn check(root: &Path, file: &str, wanted: &[&str]) -> Result<String, String>
     head(&record, &settings, has_hook)?;
     let sandbox = sandbox(&record, &settings)?;
     hook_is_as_told(&record, folder)?;
+    let servers = servers(&record, folder)?;
     for call in &record.calls {
         is_clear(call, &settings)?;
+        offered(call, servers.as_ref())?;
         fits(call, &record, &settings, sandbox)?;
         hook_agrees(call, &record, folder)?;
     }
-    let mut calls = record.calls.iter();
-    if let Some(none) = wanted.iter().find(|w| !calls.any(|c| is(c, w))) {
-        return Err(format!("not in the record: {none}"));
-    }
-    if wanted.is_empty() {
-        return Err("no call to look for".to_string());
-    }
+    look_for(&record.calls, wanted)?;
     let count = record.calls.len();
     let asked = record.calls.iter().filter(|c| c.asked).count();
     Ok(format!("ok {count} calls, {asked} asked"))
