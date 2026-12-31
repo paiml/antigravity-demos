@@ -27,6 +27,6 @@ impl Work {
 #[must_use]
 pub fn total_kg(work: &[Work]) -> f64 {
     work.iter()
-        .map(|w| f64::from(w.sets * w.reps) * w.in_kg())
+        .map(|w| f64::from(w.sets) * f64::from(w.reps) * w.in_kg())
         .sum()
 }

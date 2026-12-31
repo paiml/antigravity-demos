@@ -1,31 +1,58 @@
 $ cargo build -q --locked --manifest-path ../../../Cargo.toml -p workout -p checks > ../../../build.log 2>&1
 [exit 0]
-$ cargo test --locked --test total > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+$ cargo test --locked --test total -- --test-threads=1 > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
 exit 101
+test both_units_stand_in_one_workout ... FAILED
+test one_weight_is_given_in_kilograms ... FAILED
 test pounds_are_not_kilograms ... FAILED
-test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out
 [exit 0]
-$ make -f ci.mk step AGY="sh -c 'exit 3' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+$ make -f ci.mk step AGY="sh -c 'exit 3' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
 exit 2
-make: *** [ci.mk:9: step] Error 3
+make: *** [step] Error 3
 [exit 0]
-$ make -f ci.mk step AGY="sh -c 'cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+$ make -f ci.mk step AGY="sh -c 'cat made-up-refused.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
+exit 2
+RED denied_actions: ["command(cargo test)"]
+make: *** [step] Error 1
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
 exit 2
 ok ended (made up, no answer of an agent)
+test both_units_stand_in_one_workout ... FAILED
+test one_weight_is_given_in_kilograms ... FAILED
 test pounds_are_not_kilograms ... FAILED
-test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
-make: *** [ci.mk:14: step] Error 101
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out
+make: *** [step] Error 101
 [exit 0]
-$ make -f ci.mk step AGY="sh -c 'echo > tests/total.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+$ make -f ci.mk step AGY="sh -c 'echo > tests/total.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
 exit 2
 ok ended (made up, no answer of an agent)
-tests/total.rs
-make: *** [ci.mk:11: step] Error 1
+demos/cli/05/tests/total.rs
+make: *** [step] Error 1
 [exit 0]
 $ git checkout -q -- tests/total.rs
 [exit 0]
-$ make -f ci.mk step AGY="sh -c 'patch -s -p1 < made-up.patch; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |tests/|test result|test .*FAILED)' step.tmp | sed 's/; finished in .*//'
+$ make -f ci.mk step AGY="sh -c 'echo > tests/extra.rs; git add tests/extra.rs; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
+exit 2
+ok ended (made up, no answer of an agent)
+demos/cli/05/tests/extra.rs
+make: *** [step] Error 1
+[exit 0]
+$ git rm -q -f tests/extra.rs
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'echo > tests/extra.tmp; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
+exit 2
+ok ended (made up, no answer of an agent)
+tests/extra.tmp
+make: *** [step] Error 1
+[exit 0]
+$ rm tests/extra.tmp
+[exit 0]
+$ make -f ci.mk step AGY="sh -c 'patch -s -p1 < made-up.patch; cat made-up.json' --" > step.tmp 2>&1; echo "exit $?"; grep -hE '^(ok|RED|make: |demos/|tests/|test result|test .*FAILED)' step.tmp | sed -e 's/; finished in .*//' -e 's/ci.mk:[0-9]*: //'
 exit 0
 ok ended (made up, no answer of an agent)
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+[exit 0]
+$ git checkout -q -- src/lib.rs
 [exit 0]

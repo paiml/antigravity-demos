@@ -16,6 +16,21 @@ fn is(work: &[Work], right: f64) {
 }
 
 #[test]
+fn one_weight_is_given_in_kilograms() {
+    let kg = |weight, unit| work(1, 1, weight, unit).in_kg();
+    assert!((kg(82.5, Unit::Kg) - 82.5).abs() < 1e-9);
+    assert!((kg(100.0, Unit::Lb) - 45.359_237).abs() < 1e-9);
+}
+
+#[test]
+fn both_units_stand_in_one_workout() {
+    let (squat, row) = (work(5, 5, 82.5, Unit::Kg), work(3, 10, 100.0, Unit::Lb));
+    is(&[squat, row], 3_423.277_11);
+    is(&[row, squat], 3_423.277_11);
+    is(&[], 0.0);
+}
+
+#[test]
 fn kilograms_are_added_up() {
     is(
         &[work(5, 5, 82.5, Unit::Kg), work(3, 5, 110.0, Unit::Kg)],
