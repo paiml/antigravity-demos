@@ -11,11 +11,20 @@ equations:
     domain: each contract file c in contracts/
     codomain: green or red
     invariants: [a test that does not exist is red, a contract without a test is red]
+  receipt_is_earned:
+    formula: 'receipt(k) implies forall c in checks(k), passed(c) = 1'
+    domain: a commit k of this repository
+    codomain: a receipt for each demo, or none
+    invariants: [the checks are run here and not reported, one fault leaves no receipt at all]
 proof_obligations:
   - type: invariant
     property: A contract is green only when each test it names ran and passed
     formal: 'forall c, green(c) implies forall t in tests(c), passed(t) = 1'
     applies_to: contract_holds
+  - type: invariant
+    property: A receipt is written only when each check passed on that commit
+    formal: 'forall k, receipt(k) implies forall c in checks(k), passed(c) = 1'
+    applies_to: receipt_is_earned
 falsification_tests:
   - id: FALSIFY-CHK-001
     rule: A test that does not exist is red
@@ -32,10 +41,25 @@ falsification_tests:
     prediction: a quote, a block, a blank line or a remark in the list gives an error
     test: cargo test -p checks --test falsifiers every_other_form_is_red -- --exact
     if_fails: An entry is lost and nobody sees it
+  - id: FALSIFY-CHK-004
+    rule: A check that is red gives no receipt
+    prediction: each of four red checks is named, and no receipt is there
+    test: cargo test -p checks --test receipts a_check_that_is_red_gives_no_receipt -- --exact
+    if_fails: A recording rests on a commit that failed
+  - id: FALSIFY-CHK-005
+    rule: What is on the disk and not in the commit reaches no check
+    prediction: each check sees the commit alone, though files beside it are new, built, changed, deleted or hidden
+    test: cargo test -p checks --test receipts what_is_not_in_the_commit_reaches_no_check -- --exact
+    if_fails: A receipt names a commit that does not hold what was checked
+  - id: FALSIFY-CHK-006
+    rule: A check that changes the commit, or a demo without its output, gives no receipt
+    prediction: each planted fault is named, and no receipt is there
+    test: cargo test -p checks --test receipts a_commit_that_is_changed_or_not_whole_gives_no_receipt -- --exact
+    if_fails: A receipt names a commit that does not hold what was checked
 qa_gate:
   id: F-CHK-001
   name: The checks go red when they should
   description: Each planted fault is refused
-  checks: [FALSIFY-CHK-001, FALSIFY-CHK-002, FALSIFY-CHK-003]
-  pass_criteria: All three falsification tests pass
+  checks: [FALSIFY-CHK-001, FALSIFY-CHK-002, FALSIFY-CHK-003, FALSIFY-CHK-004, FALSIFY-CHK-005, FALSIFY-CHK-006]
+  pass_criteria: All six falsification tests pass
   falsification: A planted fault passes

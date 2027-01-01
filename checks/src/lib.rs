@@ -10,6 +10,7 @@ pub mod hooks;
 pub mod hygiene;
 pub mod map;
 pub mod plan;
+pub mod receipts;
 pub mod record;
 pub mod schema;
 pub mod servers;
@@ -21,7 +22,7 @@ pub mod talks;
 
 use std::path::Path;
 
-const USAGE: &str = "usage: check contracts | demos | hygiene | map <map> <source> | plan <plan> <folder> \
+const USAGE: &str = "usage: check contracts | demos | hygiene | receipts <workflow> | map <map> <source> | plan <plan> <folder> \
     | answers <want> <got> \
     | hook <folder> <command> | try <settings> <command> \
     | tool <settings> <servers> <server/tool> \
@@ -63,12 +64,13 @@ fn print_mode(root: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// What an answer in JSON says.
+/// What an answer in JSON says, and the receipts, which are JSON too.
 fn form(root: &Path, args: &[&str]) -> Result<String, String> {
     match args {
         ["answer", file, right] => answer::check(root, file, right),
         ["rows", file, diary] => answer::rows(root, file, diary),
         ["schema", file, right] => schema::check(root, file, right),
+        ["receipts", workflow] => receipts::write(root, workflow, &shell::alone),
         _ => Err(USAGE.to_string()),
     }
 }

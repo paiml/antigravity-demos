@@ -1,5 +1,7 @@
 //! One command, given as words. No shell stands between, so a word is never more than a word.
 
+use std::env::var_os;
+use std::ffi::OsString;
 use std::io::{Read, pipe};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -22,6 +24,28 @@ pub fn run(dir: &Path, words: &[&str]) -> Result<Ran, String> {
     let (program, rest) = words.split_first().ok_or("no command")?;
     let mut command = Command::new(program);
     command.args(rest).current_dir(dir);
+    collect(command)
+}
+
+/// What a program sees of the outside: where the programs are.
+pub fn outside() -> impl Iterator<Item = (&'static str, OsString)> {
+    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME"];
+    names.into_iter().filter_map(|n| Some((n, var_os(n)?)))
+}
+
+/// The same as `run`, but the program sees only the outside. A caller can name another repository
+/// to git, another folder to cargo, or tell make to go on after a fault; none of it comes through.
+/// A commit that git was told to show in place of another is not shown.
+///
+/// # Errors
+/// As for `run`.
+pub fn alone(dir: &Path, words: &[&str]) -> Result<Ran, String> {
+    let (program, rest) = words.split_first().ok_or("no command")?;
+    let mut command = Command::new(program);
+    command.args(rest).current_dir(dir);
+    command.env_clear().envs(outside());
+    command.envs(var_os("TMPDIR").map(|to| ("TMPDIR", to)));
+    command.env("GIT_NO_REPLACE_OBJECTS", "1");
     collect(command)
 }
 
