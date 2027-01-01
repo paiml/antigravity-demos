@@ -119,7 +119,7 @@ fn what_is_not_in_the_commit_reaches_no_check() {
 
 #[test]
 fn a_commit_on_no_branch_without_its_history_gets_its_own_receipt() {
-    let root = repo("detached"); // how CI checks out a pull request
+    let root = repo("detached");
     git(&root, &["checkout", "-q", "--detach"]);
     fs::write(root.join(OUT), "other\n").expect("out");
     git(&root, &["commit", "-qam", "two"]);
@@ -133,6 +133,23 @@ fn a_commit_on_no_branch_without_its_history_gets_its_own_receipt() {
         with(&root, &seen),
         Ok(format!("ok 2 receipts for {}", id.trim()))
     );
+    for (demo, sum) in [
+        // printf 'other\n' | sha256sum
+        (
+            "part-01",
+            "7e4fa2eb8c7ac089739d5defc4489fad68a100d92082ca35c6b40a4524821f87",
+        ),
+        (
+            "part-02",
+            "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+        ),
+    ] {
+        let path = root.join(format!("receipts/{demo}.source-receipt.json"));
+        let text = fs::read_to_string(path).expect("receipt");
+        let got: serde_json::Value = serde_json::from_str(&text).expect("JSON");
+        assert_eq!(got["commit"], id.trim());
+        assert_eq!(got["commands_out_sha256"], sum);
+    }
 }
 
 #[test]
