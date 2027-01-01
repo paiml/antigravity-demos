@@ -5,27 +5,11 @@
 
 use crate::demos;
 use crate::shell::Runner;
-use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
 /// The checks that a receipt speaks for. Each is a target of the Makefile.
 const TARGETS: [&str; 4] = ["comply", "contracts", "coverage", "demos"];
-
-/// What the recorder of a demo reads. `coverage_pct` is the floor of `make coverage`.
-#[derive(Serialize)]
-struct Receipt<'a> {
-    schema_version: u32,
-    repo: &'a str,
-    demo: &'a str,
-    commit: &'a str,
-    tree_sha: &'a str,
-    workflow_ref: &'a str,
-    pmat_comply: &'a str,
-    coverage_pct: f64,
-    pv_contracts: &'a str,
-    commands_out_sha256: &'a str,
-}
 
 /// The name of a receipt and its text.
 type Paper = (String, String);
@@ -78,20 +62,24 @@ fn papers(copy: &Path, ids_of: &str, workflow: &str, run: Runner) -> Result<Vec<
     let (commit, tree_sha) = ids_of.trim_end().split_once('\n').unwrap_or_default();
     let mut papers = Vec::new();
     for (dir, demo) in demos::all(copy)? {
-        let receipt = Receipt {
-            schema_version: 1,
-            repo: "antigravity-demos",
-            demo: &demo,
-            commit,
-            tree_sha,
-            workflow_ref: workflow,
-            pmat_comply: "pass",
-            coverage_pct: 100.0,
-            pv_contracts: "pass",
-            commands_out_sha256: &sum(copy, &format!("{dir}/commands.out"), run)?,
-        };
-        let text = serde_json::to_string_pretty(&receipt).map_err(|e| e.to_string())?;
-        papers.push((format!("{demo}.source-receipt.json"), text));
+        let hash = sum(copy, &format!("{dir}/commands.out"), run)?;
+        // What the recorder of a demo reads. `coverage_pct` is the floor of `make coverage`.
+        let receipt = serde_json::json!({
+            "schema_version": 1,
+            "repo": "antigravity-demos",
+            "demo": demo,
+            "commit": commit,
+            "tree_sha": tree_sha,
+            "workflow_ref": workflow,
+            "pmat_comply": "pass",
+            "coverage_pct": 100.0,
+            "pv_contracts": "pass",
+            "commands_out_sha256": hash,
+        });
+        papers.push((
+            format!("{demo}.source-receipt.json"),
+            format!("{receipt:#}"),
+        ));
     }
     Ok(papers)
 }

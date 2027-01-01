@@ -197,3 +197,12 @@ fn a_caller_cannot_tell_make_to_go_on_after_a_fault() {
     assert!(said.starts_with("RED make comply\n"), "{said}");
     assert!(!root.join("receipts").exists());
 }
+
+#[test]
+fn a_folder_that_comes_while_the_checks_run_is_left_alone() {
+    let root = repo("race");
+    let other = root.join("receipts/other");
+    let make = |_: &Path, _: &str| i32::from(fs::create_dir_all(&other).is_err());
+    assert!(red(&root, &make).starts_with("receipts: "));
+    assert!(other.exists());
+}
