@@ -1,9 +1,7 @@
 //! Every demo is typed again, in a clean copy of the repository, and must print its `commands.out`.
 
-use crate::shell::{Ran, collect, run};
+use crate::shell::{Ran, alone, collect, outside, run};
 use crate::steps::{self, Environment, Step};
-use std::env::{var_os, vars_os};
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,17 +30,9 @@ fn folders(dir: &Path) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-/// Run git in the copy. In a hook git names the repository of the caller, its index and its objects
-/// to every program below it; the copy must see none of these names.
+/// Run git in the copy, which is a repository of its own.
 fn own(dir: &Path, words: &[&str]) -> Result<Ran, String> {
-    let mut command = Command::new("git");
-    command.args(words).current_dir(dir);
-    for (name, _) in vars_os() {
-        if name.to_string_lossy().starts_with("GIT_") {
-            command.env_remove(name);
-        }
-    }
-    collect(command)
+    alone(dir, &[&["git"], words].concat())
 }
 
 /// A copy of all that git has staged or committed. What is only on this disk is not in it. The copy
@@ -80,12 +70,6 @@ fn within(copy: &Path, part: &Path) -> Result<PathBuf, String> {
     } else {
         Err(format!("{}: leads out of the copy", part.display()))
     }
-}
-
-/// What a step sees of the outside: where the programs are. The rest is in `steps.toml`.
-fn outside() -> impl Iterator<Item = (&'static str, OsString)> {
-    let names = ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME"];
-    names.into_iter().filter_map(|n| Some((n, var_os(n)?)))
 }
 
 /// Type one step. A step that takes too long ends with code 124. Its temporary files go into a
@@ -150,19 +134,28 @@ fn judge(root: &Path, dir: &str, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Type every demo in `demos/<part>/<number>/`.
+/// Every demo in `demos/<part>/<number>/`: its folder and its name.
+///
+/// # Errors
+/// No demo, or a stray file.
+pub fn all(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut found = Vec::new();
+    for part in folders(&root.join("demos"))? {
+        for number in folders(&root.join("demos").join(&part))? {
+            found.push((format!("demos/{part}/{number}"), format!("{part}-{number}")));
+        }
+    }
+    Ok(found)
+}
+
+/// Type every demo.
 ///
 /// # Errors
 /// No demo, a stray file, a step with another exit code, or other output than `commands.out`.
 pub fn check(root: &Path) -> Result<String, String> {
-    let mut count = 0;
-    for part in folders(&root.join("demos"))? {
-        for number in folders(&root.join("demos").join(&part))? {
-            let name = format!("{part}-{number}");
-            judge(root, &format!("demos/{part}/{number}"), &name)
-                .map_err(|reason| format!("{name}: {reason}"))?;
-            count += 1;
-        }
+    let all = all(root)?;
+    for (dir, name) in &all {
+        judge(root, dir, name).map_err(|reason| format!("{name}: {reason}"))?;
     }
-    Ok(format!("ok {count} demos"))
+    Ok(format!("ok {} demos", all.len()))
 }
