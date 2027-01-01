@@ -58,3 +58,21 @@ jobs:
         run: |
           pmat query run --rebuild-index --limit 1
           pmat comply check
+      # Runs the gates again itself, in a new clone, and writes nothing unless every one is green.
+      - name: Source receipts
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          cargo run -q --locked -p checks -- receipts "$WORKFLOW_REF"
+          sha256sum receipts/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+      # Only for what is merged: these are the receipts that a recording names.
+      - name: Keep the receipts
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-receipts-${{ github.sha }}
+          path: receipts/*.json
+          if-no-files-found: error
+          retention-days: 90
