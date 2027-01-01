@@ -118,6 +118,24 @@ fn what_is_not_in_the_commit_reaches_no_check() {
 }
 
 #[test]
+fn a_commit_on_no_branch_without_its_history_gets_its_own_receipt() {
+    let root = repo("detached"); // how CI checks out a pull request
+    git(&root, &["checkout", "-q", "--detach"]);
+    fs::write(root.join(OUT), "other\n").expect("out");
+    git(&root, &["commit", "-qam", "two"]);
+    let id = git(&root, &["rev-parse", "HEAD"]);
+    fs::write(root.join(".git/shallow"), &id).expect("shallow");
+    assert_eq!(git(&root, &["rev-list", "--count", "HEAD"]), "1\n");
+    let seen = |copy: &Path, _: &str| {
+        i32::from(!fs::read_to_string(copy.join(OUT)).is_ok_and(|text| text == "other\n"))
+    };
+    assert_eq!(
+        with(&root, &seen),
+        Ok(format!("ok 2 receipts for {}", id.trim()))
+    );
+}
+
+#[test]
 fn a_commit_that_is_changed_or_not_whole_gives_no_receipt() {
     let root = repo("writes"); // a check that leaves a file
     let leave = |copy: &Path, _: &str| i32::from(fs::write(copy.join("new"), "").is_err());
